@@ -86,6 +86,7 @@ def _detect_by_process(process_name: str, label_prefix: str) -> List[DetectedAge
     """Detect running processes by name and return agents with disambiguated labels.
 
     Shared logic for Claude Code, Codex, and similar process-based agents.
+    Process running = writing (these are interactive coding tools, not background daemons).
     """
     agents = []
     seen_labels = {}

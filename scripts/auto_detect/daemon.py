@@ -9,11 +9,16 @@ agents when their process exits.
 Usage:
     python daemon.py                           # use defaults
     python daemon.py --interval 15             # poll every 15s
-    python daemon.py --url http://host:28791   # custom office URL
+    python daemon.py --url http://host:19000   # custom office URL
 
 Environment variables:
-    STAR_OFFICE_URL       Office backend URL (default: http://127.0.0.1:28791)
+    STAR_OFFICE_URL       Office backend URL (default: http://127.0.0.1:19000)
     STAR_OFFICE_JOIN_KEY  Join key (default: ocj_example_team_01)
+
+Important:
+    Auto-detect stays disabled until the user explicitly enables it in
+    Star Office UI. Before consent is granted, this daemon will not read
+    local Claude Code / Codex / OpenClaw process state.
 """
 
 import argparse
@@ -57,6 +62,31 @@ def save_tracked(tracked: Dict[str, dict]):
     with open(tmp_path, "w") as f:
         json.dump(tracked, f, indent=2)
     os.replace(tmp_path, _state_file_path)
+
+
+def clear_tracked(client: OfficeClient, tracked: Dict[str, dict], reason: str) -> Dict[str, dict]:
+    """Remove all tracked agents from the office backend."""
+    if not tracked:
+        return {}
+
+    print(f"[auto-detect-disabled] clearing tracked agents: {reason}")
+    for key, entry in list(tracked.items()):
+        if entry.get("is_main"):
+            client.set_state("idle", detail=reason)
+            print(f"[idle] {entry['name']} (main)")
+        elif entry.get("agentId"):
+            client.leave(entry["agentId"])
+            print(f"[leave] {entry['name']}")
+        del tracked[key]
+    return tracked
+
+
+def is_auto_detect_enabled(client: OfficeClient) -> tuple[bool, str]:
+    """Check whether the user explicitly enabled local auto-detect."""
+    result = client.get_auto_detect_config()
+    if result.get("ok"):
+        return bool(result.get("enabled")), ""
+    return False, result.get("msg") or result.get("error") or "auto-detect consent unavailable"
 
 
 def sync_agents(client: OfficeClient, tracked: Dict[str, dict], detected: List[DetectedAgent]) -> Dict[str, dict]:
@@ -133,7 +163,7 @@ def main():
     parser = argparse.ArgumentParser(description="Star Office Auto-Detect Daemon")
     parser.add_argument(
         "--url",
-        default=os.environ.get("STAR_OFFICE_URL", "http://127.0.0.1:28791"),
+        default=os.environ.get("STAR_OFFICE_URL", "http://127.0.0.1:19000"),
         help="Office backend URL",
     )
     parser.add_argument(
@@ -165,8 +195,10 @@ def main():
     print(f"  URL:      {args.url}")
     print(f"  Key:      {args.key[:8]}...")
     print(f"  Interval: {args.interval}s")
+    print(f"  Consent:  required")
 
     running = True
+    waiting_for_consent = False
 
     def shutdown(signum, frame):
         nonlocal running
@@ -177,9 +209,20 @@ def main():
 
     while running:
         try:
-            detected = detect_all(busy_threshold=args.busy_threshold)
-            tracked = sync_agents(client, tracked, detected)
-            save_tracked(tracked)
+            enabled, reason = is_auto_detect_enabled(client)
+            if not enabled:
+                tracked = clear_tracked(client, tracked, reason or "user consent not granted")
+                save_tracked(tracked)
+                if not waiting_for_consent:
+                    print("[consent-required] Auto-detect is off until the user enables it in Star Office UI.")
+                    waiting_for_consent = True
+            else:
+                if waiting_for_consent:
+                    print("[consent-granted] Auto-detect enabled. Starting local agent sync.")
+                    waiting_for_consent = False
+                detected = detect_all(busy_threshold=args.busy_threshold)
+                tracked = sync_agents(client, tracked, detected)
+                save_tracked(tracked)
         except Exception as e:
             print(f"[error] {e}")
 

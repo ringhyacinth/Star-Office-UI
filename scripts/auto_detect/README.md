@@ -5,7 +5,9 @@
 ## 快速开始
 
 ```bash
-# 使用默认配置（localhost:28791）
+# 先在 Star Office 页面里手动授权“本机状态自动检测”
+
+# 使用默认配置（localhost:19000）
 python scripts/auto_detect/daemon.py
 
 # 自定义配置
@@ -19,7 +21,7 @@ python scripts/auto_detect/daemon.py \
 
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
-| `STAR_OFFICE_URL` | `http://127.0.0.1:28791` | Office 后端地址 |
+| `STAR_OFFICE_URL` | `http://127.0.0.1:19000` | Office 后端地址 |
 | `STAR_OFFICE_JOIN_KEY` | `ocj_example_team_01` | Join key |
 | `STAR_OFFICE_INTERVAL` | `10` | 轮询间隔（秒） |
 
@@ -32,6 +34,8 @@ daemon.py     — 主循环，协调检测与同步
 ```
 
 ## 检测方式
+
+只有在用户在 Star Office UI 中明确授权后，daemon 才会开始读取这些本地状态。
 
 | Agent | 检测方法 | 状态判断 |
 |-------|---------|---------|

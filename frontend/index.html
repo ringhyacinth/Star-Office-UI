@@ -127,6 +127,67 @@
             width: 0%;
             transition: width 0.3s ease;
         }
+        #auto-detect-disable-popup-title:empty {
+            display: none;
+        }
+
+        #auto-detect-disable-popup {
+            position: fixed;
+            z-index: 100020;
+            width: 160px;
+            border: 4px solid #0e1119;
+            background: #141722;
+            font-family: 'ArkPixel', monospace;
+            padding: 14px;
+            color: #e5e7eb;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            display: grid;
+            gap: 10px;
+            image-rendering: pixelated;
+        }
+        #auto-detect-disable-popup[hidden] {
+            display: none !important;
+        }
+        #auto-detect-disable-popup-title {
+            color: #ffd700;
+            font-family: 'ArkPixel', monospace;
+            font-size: 13px;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+        #auto-detect-disable-popup-body {
+            color: #9ca3af;
+            font-family: 'ArkPixel', monospace;
+            font-size: 11px;
+            line-height: 1.5;
+        }
+        #auto-detect-disable-popup-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+        #btn-disable-confirm {
+            min-height: 30px;
+            background: #5a1818;
+            border: 2px solid #e94560;
+            color: #fecaca;
+            font-family: 'ArkPixel', monospace;
+            font-size: 11px;
+        }
+        #btn-disable-confirm:hover {
+            background: #6a2828;
+        }
+        #btn-disable-cancel {
+            min-height: 30px;
+            background: #3a3f4f;
+            border: 2px solid #555;
+            color: #9ca3af;
+            font-family: 'ArkPixel', monospace;
+            font-size: 11px;
+        }
+        #btn-disable-cancel:hover {
+            color: #e5e7eb;
+        }
         #status-text {
             position: absolute;
             bottom: 12px;
@@ -206,14 +267,87 @@
                 left bottom, left bottom,
                 right bottom, right bottom;
         }
+        #control-bar-header {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 6px 10px 16px;
+        }
         #control-bar-title {
             color: #ffd700;
             font-size: 16px;
             font-weight: bold;
             text-align: center;
             letter-spacing: 1px;
-            padding: 6px 0 10px;
+            padding: 0;
             border-bottom: 0;
+        }
+        /* 本机检测入口：像素精灵按钮，钢蓝色调示意"可选"；亮=on / 暗=off */
+        #control-bar #btn-auto-detect-entry {
+            position: absolute;
+            right: 8px;
+            top: 6px;
+            width: auto;
+            min-width: 56px;
+            height: 36px;
+            min-height: auto !important;
+            background-image: url('/static/btn-auto-detect-sprite.png') !important;
+            background-color: transparent !important;
+            background-repeat: no-repeat !important;
+            background-size: 300% 100% !important;
+            background-position: 0 0 !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            appearance: none;
+            -webkit-appearance: none;
+            image-rendering: pixelated;
+            color: #c8d8e8;
+            font-family: 'ArkPixel', monospace;
+            font-size: 10px;
+            font-weight: 400;
+            line-height: 1;
+            letter-spacing: 0.3px;
+            text-shadow: 0 1px 0 rgba(30, 50, 80, 0.5);
+            padding: 0 6px 7px !important;
+            cursor: pointer;
+            transition: padding-top .08s ease, padding-bottom .08s ease, filter .12s ease;
+        }
+        /* off = 暗淡但可读 */
+        #control-bar #btn-auto-detect-entry.is-off {
+            filter: brightness(0.75) saturate(0.5);
+            color: #3a4a5a;
+            text-shadow: 0 1px 0 rgba(150, 170, 200, 0.3);
+        }
+        #control-bar #btn-auto-detect-entry:hover {
+            background-color: transparent !important;
+            border: none !important;
+            filter: brightness(1.1);
+        }
+        #control-bar #btn-auto-detect-entry:active {
+            background-position: 50% 0 !important;
+            padding-top: 4px !important;
+            padding-bottom: 0 !important;
+            filter: brightness(0.92);
+        }
+        /* on = 正常亮度，柔和暖白文字 */
+        #control-bar #btn-auto-detect-entry.is-enabled {
+            filter: brightness(1.05);
+            color: #e8e0d0;
+            text-shadow: 0 1px 0 rgba(40, 50, 60, 0.5);
+        }
+        /* 检测中 = 呼吸闪烁 */
+        #control-bar #btn-auto-detect-entry.is-syncing {
+            filter: brightness(1.0);
+            color: #e0d8c0;
+            text-shadow: 0 1px 0 rgba(60, 50, 20, 0.5);
+            animation: detect-pulse 1.5s ease-in-out infinite;
+        }
+        @keyframes detect-pulse {
+            0%, 100% { filter: brightness(0.85); }
+            50% { filter: brightness(1.15); }
         }
         #control-buttons {
             display: grid;
@@ -224,6 +358,7 @@
             padding-left: 10px;
             padding-right: 10px;
             box-sizing: border-box;
+            flex: 0 0 auto;
         }
         #btn-open-drawer {
             grid-column: 1 / -1;
@@ -697,7 +832,7 @@
             font-weight: 400 !important;
             font-size: 15px !important;
             text-shadow: none !important;
-            padding: 0 10px 10px !important;
+            padding: 0 8px 9px;
             line-height: 1 !important;
             transition: padding-top .08s ease, padding-bottom .08s ease, filter .12s ease;
         }
@@ -1032,6 +1167,18 @@
             #memo-title {
                 font-size: 14px;
             }
+            #control-bar-header {
+                gap: 6px;
+                padding-bottom: 8px;
+            }
+            #control-bar #btn-auto-detect-entry {
+                right: 6px;
+                top: 2px;
+                width: 60px;
+                height: 34px;
+                font-size: 9px;
+                padding: 0 4px 6px !important;
+            }
 
             #control-buttons button,
             #control-bar button,
@@ -1048,7 +1195,6 @@
                 padding: 4px 2px;
                 font-size: 11px;
             }
-
             .guest-agent-item {
                 align-items: flex-start;
                 gap: 10px;
@@ -1061,7 +1207,7 @@
                 gap: 8px;
             }
 
-            #status-text {
+        #status-text {
                 bottom: 8px;
                 left: 8px;
                 max-width: 64vw;
@@ -1138,7 +1284,14 @@
             <div id="loading-progress-bar"></div>
         </div>
     </div>
-    
+    <div id="auto-detect-disable-popup" hidden>
+        <div id="auto-detect-disable-popup-title"></div>
+        <div id="auto-detect-disable-popup-body">关闭检测，AI助手们将离开房间</div>
+        <div id="auto-detect-disable-popup-actions">
+            <button id="btn-disable-confirm" onclick="setAutoDetectConsent(false, true); hideSmallPopup();">确认关闭</button>
+            <button id="btn-disable-cancel" onclick="hideSmallPopup()">取消</button>
+        </div>
+    </div>
     <div id="main-stage">
         <div id="game-container">
             <div id="game-skeleton"><div class="hint">正在进入像素办公室…</div></div>
@@ -1160,7 +1313,10 @@
         
         <!-- 状态控制栏 -->
         <div id="control-bar">
-            <div id="control-bar-title">Star 状态</div>
+            <div id="control-bar-header">
+                <div id="control-bar-title">Star 状态</div>
+                <button id="btn-auto-detect-entry" type="button" onclick="openAutoDetectOverlay()">本机同步</button>
+            </div>
             <div id="control-buttons">
                 <button id="btn-state-idle" onclick="setState('idle','待命')">待命</button>
                 <button id="btn-state-writing" onclick="setState('writing','工作中')">工作</button>
@@ -1168,6 +1324,7 @@
                 <button id="btn-state-error" onclick="setState('error','报警中')">报警</button>
                 <button id="btn-open-drawer" onclick="toggleAssetDrawer()">装修房间</button>
             </div>
+            
         </div>
 
         <!-- Guest Agent 名单面板（右下角） -->
@@ -1310,6 +1467,18 @@
                 brokerDone: '✅ 已按中介方案生成并替换底图，正在刷新房间...',
                 moveSuccess: '✅ 搬家成功！',
                 brokerMissingKey: '❌ 生图失败：缺少 GEMINI API Key，请在下方填写并保存后重试',
+                autoDetectEntryOff: '检测关闭',
+                autoDetectEntrySyncing: '检测中...',
+                autoDetectEntryOn: '检测开启',
+                autoDetectOverlayBody: '（可选）检测Claude Code/Codex状态',
+                autoDetectOverlayEnable: '允许并开启',
+                autoDetectLater: '跳过',
+                autoDetectDisableBody: '关闭检测，AI助手们将离开房间',
+                autoDetectDisableConfirm: '确认关闭',
+                autoDetectDisableCancel: '取消',
+                autoDetectSaving: '保存中…',
+                autoDetectAuthRequired: '请先在装修房间中完成验证，再管理本机同步',
+                autoDetectLimitReached: '本机同步已达上限（{current}/{max}），更多进程不再接入',
                 geminiPanelTitle: '🔐 API 设置（可折叠）', geminiHint: '可选：填写你的生图 API Key（留空不影响基础功能）', geminiApiDoc: '📘 如何申请 Google API Key', geminiInputPh: '粘贴 GEMINI_API_KEY（不会回显）', geminiSaveKey: '保存 Key', geminiMaskNoKey: '当前状态：未配置 Key', geminiMaskHasKey: '当前已配置：',
                 speedModeLabel: '生成模式', speedFast: '🍌2', speedQuality: '🍌Pro',
                 searchPlaceholder: '搜索资产名（如 desk / sofa / star）', loaded: '已加载', allAssets: '全部资产',
@@ -1338,6 +1507,18 @@
                 brokerDone: '✅ Broker plan applied and background replaced, refreshing room...',
                 moveSuccess: '✅ Move successful!',
                 brokerMissingKey: '❌ Generation failed: missing GEMINI API key. Fill it below and retry.',
+                autoDetectEntryOff: 'Detect off',
+                autoDetectEntrySyncing: 'Detecting...',
+                autoDetectEntryOn: 'Detect on',
+                autoDetectOverlayBody: '(Optional) Detect Claude Code/Codex status',
+                autoDetectOverlayEnable: 'Allow and Enable',
+                autoDetectLater: 'Skip for Now',
+                autoDetectDisableBody: 'AI agents will leave the room',
+                autoDetectDisableConfirm: 'Confirm Disable',
+                autoDetectDisableCancel: 'Cancel',
+                autoDetectSaving: 'Saving…',
+                autoDetectAuthRequired: 'Unlock Decor first before managing Local Sync',
+                autoDetectLimitReached: 'Local sync at capacity ({current}/{max}), additional agents won\'t be added',
                 geminiPanelTitle: '🔐 API Settings (collapsible)', geminiHint: 'Optional: set your image API key (base features work without it)', geminiApiDoc: '📘 How to get a Google API Key', geminiInputPh: 'Paste GEMINI_API_KEY (input hidden)', geminiSaveKey: 'Save Key', geminiMaskNoKey: 'Current: no key configured', geminiMaskHasKey: 'Configured key:',
                 speedModeLabel: 'Render Mode', speedFast: '🍌2', speedQuality: '🍌Pro',
                 searchPlaceholder: 'Search assets (desk / sofa / star)', loaded: 'Loaded', allAssets: 'All Assets',
@@ -1366,6 +1547,18 @@
                 brokerDone: '✅ 仲介プランを適用して背景を更新しました。部屋を更新中...',
                 moveSuccess: '✅ 引っ越し成功！',
                 brokerMissingKey: '❌ 生成失敗：GEMINI APIキーが未設定です。下で入力して保存してください。',
+                autoDetectEntryOff: '検出オフ',
+                autoDetectEntrySyncing: '検出中...',
+                autoDetectEntryOn: '検出オン',
+                autoDetectOverlayBody: '（任意）Claude Code/Codex状態検出',
+                autoDetectOverlayEnable: '許可して有効化',
+                autoDetectLater: 'あとで決める',
+                autoDetectDisableBody: 'ローカルのエージェントは部屋から退出します。',
+                autoDetectDisableConfirm: '停止する',
+                autoDetectDisableCancel: 'キャンセル',
+                autoDetectSaving: '許可設定を保存しています...',
+                autoDetectAuthRequired: '先に部屋編集の認証を完了してから、ローカル同期を管理してください',
+                autoDetectLimitReached: 'ローカル同期が上限に達しました（{current}/{max}）。追加エージェントは接続されません',
                 geminiPanelTitle: '🔐 API設定（折りたたみ）', geminiHint: '任意：画像生成APIキーを設定（未設定でも基本機能は利用可）', geminiApiDoc: '📘 Google API Keyの取得方法', geminiInputPh: 'GEMINI_API_KEY を貼り付け（入力は非表示）', geminiSaveKey: 'Keyを保存', geminiMaskNoKey: '現在：キー未設定', geminiMaskHasKey: '設定済みキー：',
                 speedModeLabel: '生成モード', speedFast: '🍌2', speedQuality: '🍌Pro',
                 searchPlaceholder: 'アセット検索（desk / sofa / star）', loaded: '読み込み済み', allAssets: '全アセット',
@@ -1473,6 +1666,7 @@
             }
             ensureMemoBgVisible();
             renderBootLoadingText(Number(loadingProgressBar?.style?.width?.replace('%','') || 0));
+            renderAutoDetectConsent();
         }
 
         function setUILanguage(lang) {
@@ -2873,6 +3067,217 @@ function toggleBrokerPanel() {
             } catch (e) {}
         }
 
+
+
+        
+
+        
+
+        function mergeAutoDetectConsentState(patch = {}) {
+            const current = window.autoDetectConsent || {};
+            window.autoDetectConsent = {
+                enabled: false,
+                grantedAt: null,
+                syncing: false,
+                agentCount: 0,
+                agentMax: 8,
+                ...current,
+                ...patch,
+            };
+            return window.autoDetectConsent;
+        }
+
+        function showAutoDetectFeedback(message) {
+            if (!message) return;
+            try {
+                window.alert(message);
+            } catch (e) {}
+        }
+
+        function renderAutoDetectConsent() {
+            const state = window.autoDetectConsent || { enabled: false, grantedAt: null };
+            const entryBtn = document.getElementById('btn-auto-detect-entry');
+            const isSyncing = !!state.syncing;
+
+            if (entryBtn) {
+                if (isSyncing) {
+                    entryBtn.textContent = t('autoDetectEntrySyncing');
+                } else if (state.enabled) {
+                    entryBtn.textContent = t('autoDetectEntryOn');
+                } else {
+                    entryBtn.textContent = t('autoDetectEntryOff');
+                }
+                entryBtn.classList.toggle('is-enabled', !!state.enabled && !isSyncing);
+                entryBtn.classList.toggle('is-syncing', isSyncing);
+                entryBtn.classList.toggle('is-off', !state.enabled && !isSyncing);
+            }
+        }
+
+        function openAutoDetectOverlay() {
+            const state = window.autoDetectConsent || { enabled: false };
+            if (state.enabled) {
+                setAutoDetectConsent(false, false);
+            } else {
+                showSmallPopup('enable');
+            }
+        }
+        function showSmallPopup(mode) {
+            const popup = document.getElementById('auto-detect-disable-popup');
+            const entryBtn = document.getElementById('btn-auto-detect-entry');
+            if (!popup || !entryBtn) return;
+
+            const titleEl = document.getElementById('auto-detect-disable-popup-title');
+            const bodyEl = document.getElementById('auto-detect-disable-popup-body');
+            const confirmBtn = document.getElementById('btn-disable-confirm');
+            const cancelBtn = document.getElementById('btn-disable-cancel');
+
+            const state = window.autoDetectConsent || {};
+            const agentCount = state.agentCount || 0;
+            const agentMax = state.agentMax || 8;
+            const limitHit = agentCount >= agentMax;
+            const limitNote = limitHit
+                ? '\n' + t('autoDetectLimitReached').replace('{current}', agentCount).replace('{max}', agentMax)
+                : '';
+
+            if (mode === 'enable') {
+                if (titleEl) titleEl.textContent = '';
+                if (bodyEl) bodyEl.textContent = t('autoDetectOverlayBody');
+                if (confirmBtn) {
+                    confirmBtn.textContent = t('autoDetectOverlayEnable');
+                    confirmBtn.style.background = '#78a340';
+                    confirmBtn.style.borderColor = '#8fbe4a';
+                    confirmBtn.style.color = '#f3ffe6';
+                    confirmBtn.onclick = function() { setAutoDetectConsent(true, true); hideSmallPopup(); };
+                }
+                if (cancelBtn) {
+                    cancelBtn.textContent = t('autoDetectLater');
+                    cancelBtn.onclick = function() { hideSmallPopup(); };
+                }
+            } else {
+                if (titleEl) titleEl.textContent = '';
+                const bodyText = t('autoDetectDisableBody')
+                    + (agentCount > 0 ? ` (${agentCount}/${agentMax})` : '')
+                    + limitNote;
+                if (bodyEl) bodyEl.textContent = bodyText;
+                if (confirmBtn) {
+                    confirmBtn.textContent = t('autoDetectDisableConfirm');
+                    confirmBtn.style.background = '#5a1818';
+                    confirmBtn.style.borderColor = '#e94560';
+                    confirmBtn.style.color = '#fecaca';
+                    confirmBtn.onclick = function() { setAutoDetectConsent(false, true); hideSmallPopup(); };
+                }
+                if (cancelBtn) {
+                    cancelBtn.textContent = t('autoDetectDisableCancel');
+                    cancelBtn.onclick = function() { hideSmallPopup(); };
+                }
+            }
+
+            popup.hidden = false;
+            _positionPopup();
+        }
+
+        function _positionPopup() {
+            const popup = document.getElementById('auto-detect-disable-popup');
+            const btn = document.getElementById('btn-auto-detect-entry');
+            if (!popup || popup.hidden || !btn) return;
+            const r = btn.getBoundingClientRect();
+            popup.style.top = Math.round(r.top) + 'px';
+            popup.style.left = Math.round(r.right + 6) + 'px';
+        }
+
+        window.addEventListener('scroll', _positionPopup, true);
+        window.addEventListener('resize', _positionPopup);
+
+        function hideSmallPopup() {
+            const popup = document.getElementById('auto-detect-disable-popup');
+            if (popup) popup.hidden = true;
+        }
+
+        document.addEventListener('click', (event) => {
+            const popup = document.getElementById('auto-detect-disable-popup');
+            const entryBtn = document.getElementById('btn-auto-detect-entry');
+            if (!popup || popup.hidden) return;
+            if (popup.contains(event.target) || (entryBtn && entryBtn.contains(event.target))) return;
+            hideSmallPopup();
+        });
+
+
+        
+
+        async function ensureAutoDetectConsentLoaded() {
+            try {
+                const res = await fetch('/config/auto-detect', { cache: 'no-store' });
+                const data = await res.json();
+                if (data && data.ok) {
+                    mergeAutoDetectConsentState({
+                        enabled: !!data.enabled,
+                        grantedAt: data.granted_at || null,
+                        syncing: false,
+                        agentCount: data.agent_count || 0,
+                        agentMax: data.agent_max || 8,
+                    });
+                }
+            } catch (e) {}
+            renderAutoDetectConsent();
+        }
+
+        async function setAutoDetectConsent(enabled, dismissOverlay = false) {
+            renderAutoDetectConsent(t('autoDetectSaving'));
+            try {
+                const res = await fetch('/config/auto-detect', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ enabled: !!enabled, confirm: !!enabled })
+                });
+                const data = await res.json();
+                if (!data.ok) {
+                    const msg = data.code === 'UNAUTHORIZED' ? t('autoDetectAuthRequired') : (data.msg || String(res.status));
+                    renderAutoDetectConsent();
+                    showAutoDetectFeedback(msg);
+                    return;
+                }
+                mergeAutoDetectConsentState({
+                    enabled: !!data.enabled,
+                    grantedAt: data.granted_at || null,
+                    syncing: !!enabled,
+                    agentCount: Math.max(0, Number(data.agent_count) || 0),
+                    agentMax: Math.max(1, Number(data.agent_max) || 8),
+                });
+                if (dismissOverlay) {
+                    hideSmallPopup();
+                }
+                renderAutoDetectConsent('');
+                if (enabled) {
+                    const finalizeSyncing = () => {
+                        if (window.autoDetectConsent && window.autoDetectConsent.enabled) {
+                            window.autoDetectConsent.syncing = false;
+                            renderAutoDetectConsent();
+                        }
+                    };
+                    // 轮询直到有 agent 出现再切换，最多等 20 秒兜底
+                    let resolved = false;
+                    const pollAndCheck = async () => {
+                        if (resolved) return;
+                        if (typeof fetchGuestAgents === 'function') await Promise.resolve(fetchGuestAgents()).catch(() => {});
+                        const hasAgents = (guestAgents || []).some(a => !a.isMain && a.source === 'local-auto-detect');
+                        if (hasAgents) {
+                            resolved = true;
+                            finalizeSyncing();
+                        }
+                    };
+                    for (const ms of [2000, 5000, 8000, 12000, 16000]) {
+                        setTimeout(pollAndCheck, ms);
+                    }
+                    setTimeout(() => { if (!resolved) finalizeSyncing(); }, 20000);
+                } else if (typeof fetchGuestAgents === 'function') {
+                    fetchGuestAgents();
+                }
+            } catch (e) {
+                renderAutoDetectConsent();
+                showAutoDetectFeedback(String(e));
+            }
+        }
+
         async function saveGeminiConfigFromUI() {
             const input = document.getElementById('gemini-api-key-input');
             const msg = document.getElementById('gemini-config-msg');
@@ -3468,13 +3873,11 @@ function toggleBrokerPanel() {
         }
 
         function getAreaRect(area) {
-            // 区域坐标（海辛提供，左上-右下；这里的 x/y 作为 sprite 底部锚点坐标来用）
-            // 休息区域范围（511,262）（841,621）
-            // 工作区域范围（190,526）（380,683）
-            // error 区域范围（932,275）（1109,327）
+            // 区域坐标（左上-右下；x/y 作为 sprite 底部锚点坐标）
+            // 点位避开家具，仅在地板空旷区域生成
             const rects = {
-                breakroom: { x1: 511, y1: 262, x2: 841, y2: 621 },
-                writing:   { x1: 190, y1: 526, x2: 380, y2: 683 },
+                breakroom: { x1: 550, y1: 580, x2: 860, y2: 665 },
+                writing:   { x1: 200, y1: 590, x2: 440, y2: 680 },
                 error:     { x1: 932, y1: 275, x2: 1109, y2: 327 }
             };
             return rects[area] || rects.breakroom;
@@ -3490,26 +3893,27 @@ function toggleBrokerPanel() {
 
         function getAreaPoint(area, idx) {
             // 非 demo 访客：仍用固定点位，避免每次轮询都抖动。
+            // 点位需避开家具：沙发(798,272)、咖啡机(659,397)、桌子(218,417)、植物(565,178)(977,496)、猫(94,557)
             const map = {
                 breakroom: [
-                    { x: 511, y: 262 },
-                    { x: 841, y: 621 },
-                    { x: 690, y: 470 },
-                    { x: 600, y: 340 },
-                    { x: 770, y: 540 },
-                    { x: 550, y: 420 },
-                    { x: 720, y: 310 },
-                    { x: 650, y: 580 }
+                    { x: 590, y: 600 },
+                    { x: 680, y: 585 },
+                    { x: 770, y: 605 },
+                    { x: 840, y: 590 },
+                    { x: 620, y: 650 },
+                    { x: 720, y: 640 },
+                    { x: 810, y: 655 },
+                    { x: 660, y: 660 }
                 ],
                 writing: [
-                    { x: 190, y: 526 },
-                    { x: 380, y: 683 },
-                    { x: 300, y: 610 },
-                    { x: 240, y: 570 },
-                    { x: 350, y: 640 },
-                    { x: 160, y: 600 },
-                    { x: 420, y: 560 },
-                    { x: 280, y: 660 }
+                    { x: 220, y: 600 },
+                    { x: 310, y: 620 },
+                    { x: 400, y: 600 },
+                    { x: 260, y: 650 },
+                    { x: 350, y: 670 },
+                    { x: 430, y: 640 },
+                    { x: 240, y: 630 },
+                    { x: 380, y: 660 }
                 ],
                 error: [
                     { x: 932, y: 275 },
@@ -3924,6 +4328,8 @@ function toggleBrokerPanel() {
 
             // 非关键初始化延后到首屏之后，提升首开速度
             setTimeout(async () => {
+                await ensureAutoDetectConsentLoaded();
+
                 // 动态探测 flowers 精灵表帧规格（避免写死 65x65 导致显示比例异常）
                 try {
                     const res = await fetch('/assets/list?t=' + Date.now(), { cache: 'no-store' });
