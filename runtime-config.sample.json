@@ -1,4 +1,7 @@
 {
   "gemini_api_key": "YOUR_GEMINI_API_KEY",
-  "gemini_model": "nanobanana-pro"
+  "gemini_model": "nanobanana-pro",
+  "auto_detect_enabled": false,
+  "auto_detect_consent_granted_at": null,
+  "auto_detect_consent_version": 1
 }

@@ -10,6 +10,16 @@ import json
 import os
 
 
+def _normalize_bool(value, default: bool = False) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value != 0
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "yes", "on"}
+    return default
+
+
 def _load_json(path: str):
     """Load JSON from a file; caller handles missing file or parse errors."""
     with open(path, "r", encoding="utf-8") as f:
@@ -86,17 +96,31 @@ def _normalize_user_model(model_name: str) -> str:
 
 
 def load_runtime_config(path: str) -> dict:
-    """Load runtime config (gemini_api_key, gemini_model) from env and optional JSON file."""
+    """Load runtime config from env and optional JSON file."""
     base = {
         "gemini_api_key": os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "",
         "gemini_model": _normalize_user_model(os.getenv("GEMINI_MODEL") or "nanobanana-pro"),
+        "auto_detect_enabled": _normalize_bool(os.getenv("STAR_OFFICE_AUTO_DETECT_ENABLED"), False),
+        "auto_detect_consent_granted_at": None,
+        "auto_detect_consent_version": 1,
     }
     if os.path.exists(path):
         try:
             data = _load_json(path)
             if isinstance(data, dict):
-                base.update({k: data.get(k, base.get(k)) for k in ["gemini_api_key", "gemini_model"]})
+                base.update({
+                    k: data.get(k, base.get(k))
+                    for k in [
+                        "gemini_api_key",
+                        "gemini_model",
+                        "auto_detect_enabled",
+                        "auto_detect_consent_granted_at",
+                        "auto_detect_consent_version",
+                    ]
+                })
                 base["gemini_model"] = _normalize_user_model(base.get("gemini_model") or "nanobanana-pro")
+                base["auto_detect_enabled"] = _normalize_bool(base.get("auto_detect_enabled"), False)
+                base["auto_detect_consent_version"] = int(base.get("auto_detect_consent_version") or 1)
         except Exception:
             pass
     return base
