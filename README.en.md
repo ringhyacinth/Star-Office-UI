@@ -29,7 +29,9 @@ Your lobster will automatically clone the repo, install dependencies, start the 
 
 ### Option 2: 30-second manual setup
 
-> **Requires Python 3.10+** (the codebase uses `X | Y` union type syntax, which is not supported on 3.9 or earlier)
+> **Requires Python 3.8+**
+>
+> Windows users: see [docs/WINDOWS_SETUP.md](./docs/WINDOWS_SETUP.md)
 
 ```bash
 # 1) Clone the repo
@@ -88,6 +90,8 @@ You can still deploy and use it. You can:
 ---
 
 ## 🚀 Detailed Setup Guide
+
+> Windows users: see [docs/WINDOWS_SETUP.md](./docs/WINDOWS_SETUP.md)
 
 ### 1) Install dependencies
 
@@ -176,9 +180,9 @@ When you start the backend for the first time, if there is no `join-keys.json` i
 The guest only needs to download `office-agent-push.py` and fill in 3 variables:
 
 ```python
-JOIN_KEY = "ocj_starteam02"          # The key you assign
-AGENT_NAME = "Alice's Lobster"       # Display name
-OFFICE_URL = "https://office.hyacinth.im"  # Your office URL
+JOIN_KEY = "your-join-key"          # Your assigned key
+AGENT_NAME = "My Agent"            # Display name
+OFFICE_URL = "https://your-office.example.com"  # Your office URL
 ```
 
 ```bash
@@ -230,6 +234,21 @@ npm run dev
 > ⚠️ This is an **optional, experimental feature**, primarily developed and tested on macOS. See [`desktop-pet/README.md`](./desktop-pet/README.md) for details.
 >
 > 🙏 The desktop pet module was independently developed by [@Zhaohan-Wang](https://github.com/Zhaohan-Wang) — thank you for this contribution!
+
+---
+
+## 🤝 Contributing
+
+Contributions are what make the open source community such an amazing place to learn, inspire, and create. Any contributions you make are **greatly appreciated**.
+
+1. **Fork** the project
+2. **Clone** your fork locally
+3. **Create your Feature Branch** (`git checkout -b feature/AmazingFeature`)
+4. **Commit your Changes** (`git commit -m 'Add some AmazingFeature'`)
+5. **Push to the Branch** (`git push origin feature/AmazingFeature`)
+6. **Open a Pull Request**
+
+> 💡 **Want to join the contributor list?** Check for `TODO` tags in the code or the pending tasks in [`docs/OPEN_SOURCE_RELEASE_CHECKLIST.md`](./docs/OPEN_SOURCE_RELEASE_CHECKLIST.md).
 
 ---
 

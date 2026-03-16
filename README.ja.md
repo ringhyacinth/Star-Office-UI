@@ -29,14 +29,16 @@ https://github.com/ringhyacinth/Star-Office-UI/blob/master/SKILL.md
 
 ### 方法 2：30 秒手動セットアップ
 
-> **Python 3.10+ が必要です**（コードベースは `X | Y` ユニオン型構文を使用しており、3.9 以前のバージョンではサポートされていません）
+> **Python 3.8+ が必要です**
+>
+> Windows の場合は [docs/WINDOWS_SETUP.md](./docs/WINDOWS_SETUP.md) を参照してください。
 
 ```bash
 # 1) リポジトリをクローン
 git clone https://github.com/ringhyacinth/Star-Office-UI.git
 cd Star-Office-UI
 
-# 2) 依存関係をインストール（Python 3.10+ が必要）
+# 2) 依存関係をインストール（Python 3.8+ が必要）
 python3 -m pip install -r backend/requirements.txt
 
 # 3) 状態ファイルを初期化（初回のみ）
@@ -88,6 +90,8 @@ python3 set_state.py idle "待機中"
 ---
 
 ## 🚀 詳細セットアップガイド
+
+> Windows の場合は [docs/WINDOWS_SETUP.md](./docs/WINDOWS_SETUP.md) を参照してください。
 
 ### 1) 依存関係インストール
 
@@ -176,9 +180,9 @@ python3 scripts/smoke_test.py --base-url http://127.0.0.1:19000
 ゲストは `office-agent-push.py` をダウンロードし、3 つの変数を入力するだけ：
 
 ```python
-JOIN_KEY = "ocj_starteam02"          # あなたが割り当てたキー
-AGENT_NAME = "太郎のロブスター"        # 表示名
-OFFICE_URL = "https://office.hyacinth.im"  # あなたのオフィス URL
+JOIN_KEY = "your-join-key"          # 割り当てられたキー
+AGENT_NAME = "My Agent"            # 表示名
+OFFICE_URL = "https://your-office.example.com"  # あなたのオフィス URL
 ```
 
 ```bash
@@ -230,6 +234,21 @@ npm run dev
 > ⚠️ これは**オプションの実験的機能**であり、現在は主に macOS で開発・テストされています。詳細は [`desktop-pet/README.md`](./desktop-pet/README.md) を参照。
 >
 > 🙏 デスクトップペット版は [@Zhaohan-Wang](https://github.com/Zhaohan-Wang) が独自に開発しました。貢献に感謝します！
+
+---
+
+## 🤝 貢献する
+
+貢献はオープンソースコミュニティを学び、インスピレーションを与え、創造するための素晴らしい場所にしているものです。皆様の貢献は**非常に感謝されています**。
+
+1. プロジェクトを **Fork** する
+2. ローカルに **Clone** する
+3. **フィーチャーブランチ**を作成する (`git checkout -b feature/AmazingFeature`)
+4. 変更を **Commit** する (`git commit -m 'Add some AmazingFeature'`)
+5. ブランチを **Push** する (`git push origin feature/AmazingFeature`)
+6. **Pull Request** を作成する
+
+> 💡 **コントリビューターリストに参加したいですか？** コード内の `TODO` タグや [`docs/OPEN_SOURCE_RELEASE_CHECKLIST.md`](./docs/OPEN_SOURCE_RELEASE_CHECKLIST.md) の保留中のタスクを確認してください。
 
 ---
 
