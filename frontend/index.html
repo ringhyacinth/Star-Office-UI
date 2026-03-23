@@ -1231,7 +1231,10 @@
                                 <div id="gemini-mask-status" class="asset-sub" style="margin-bottom:6px; color:#a7f3d0;"></div>
                                 <div class="asset-toolbar" style="gap:6px; flex-wrap:wrap;">
                                     <input id="gemini-api-key-input" type="password" placeholder="粘贴 GEMINI_API_KEY（不会回显）" style="min-width:220px; flex:1;" autocomplete="new-password" />
-                                    <button id="btn-save-gemini-key" onclick="saveGeminiConfigFromUI()">保存 Key</button>
+                                    <button id="btn-save-gemini-key" onclick="saveGeminiConfigFromUI()">保存配置</button>
+                                </div>
+                                <div class="asset-toolbar" style="gap:6px; flex-wrap:wrap; margin-top:6px;">
+                                    <input id="gemini-base-url-input" type="text" placeholder="可选：自定义 Gemini 兼容端点，例如 https://example.com" style="min-width:220px; flex:1;" autocomplete="off" spellcheck="false" />
                                 </div>
                                 <div id="gemini-config-msg" class="asset-sub" style="margin-top:4px;"></div>
                             </div>
@@ -1310,7 +1313,7 @@
                 brokerDone: '✅ 已按中介方案生成并替换底图，正在刷新房间...',
                 moveSuccess: '✅ 搬家成功！',
                 brokerMissingKey: '❌ 生图失败：缺少 GEMINI API Key，请在下方填写并保存后重试',
-                geminiPanelTitle: '🔐 API 设置（可折叠）', geminiHint: '可选：填写你的生图 API Key（留空不影响基础功能）', geminiApiDoc: '📘 如何申请 Google API Key', geminiInputPh: '粘贴 GEMINI_API_KEY（不会回显）', geminiSaveKey: '保存 Key', geminiMaskNoKey: '当前状态：未配置 Key', geminiMaskHasKey: '当前已配置：',
+                geminiPanelTitle: '🔐 API 设置（可折叠）', geminiHint: '可选：填写你的生图 API Key（留空不影响基础功能）', geminiApiDoc: '📘 如何申请 Google API Key', geminiInputPh: '粘贴 GEMINI_API_KEY（不会回显）', geminiBaseUrlPh: '可选：自定义 Gemini 兼容端点，例如 https://example.com', geminiSaveKey: '保存配置', geminiMaskNoKey: '当前状态：未配置 Key', geminiMaskHasKey: '当前已配置：', geminiBaseUrlCurrent: '当前端点：', geminiBaseUrlDefault: '当前端点：官方默认',
                 speedModeLabel: '生成模式', speedFast: '🍌2', speedQuality: '🍌Pro',
                 searchPlaceholder: '搜索资产名（如 desk / sofa / star）', loaded: '已加载', allAssets: '全部资产',
                 chooseImage: '上传素材', confirmUpload: '确认刷新', resetToDefault: '重置默认', restorePrevAsset: '恢复上版', uploadPending: '待上传', uploadTarget: '目标',
@@ -1338,7 +1341,7 @@
                 brokerDone: '✅ Broker plan applied and background replaced, refreshing room...',
                 moveSuccess: '✅ Move successful!',
                 brokerMissingKey: '❌ Generation failed: missing GEMINI API key. Fill it below and retry.',
-                geminiPanelTitle: '🔐 API Settings (collapsible)', geminiHint: 'Optional: set your image API key (base features work without it)', geminiApiDoc: '📘 How to get a Google API Key', geminiInputPh: 'Paste GEMINI_API_KEY (input hidden)', geminiSaveKey: 'Save Key', geminiMaskNoKey: 'Current: no key configured', geminiMaskHasKey: 'Configured key:',
+                geminiPanelTitle: '🔐 API Settings (collapsible)', geminiHint: 'Optional: set your image API key (base features work without it)', geminiApiDoc: '📘 How to get a Google API Key', geminiInputPh: 'Paste GEMINI_API_KEY (input hidden)', geminiBaseUrlPh: 'Optional: custom Gemini-compatible endpoint, e.g. https://example.com', geminiSaveKey: 'Save Config', geminiMaskNoKey: 'Current: no key configured', geminiMaskHasKey: 'Configured key:', geminiBaseUrlCurrent: 'Current endpoint:', geminiBaseUrlDefault: 'Current endpoint: official default',
                 speedModeLabel: 'Render Mode', speedFast: '🍌2', speedQuality: '🍌Pro',
                 searchPlaceholder: 'Search assets (desk / sofa / star)', loaded: 'Loaded', allAssets: 'All Assets',
                 chooseImage: 'Upload Asset', confirmUpload: 'Apply Refresh', resetToDefault: 'Reset Default', restorePrevAsset: 'Restore Prev', uploadPending: 'Pending Upload', uploadTarget: 'Target',
@@ -1366,7 +1369,7 @@
                 brokerDone: '✅ 仲介プランを適用して背景を更新しました。部屋を更新中...',
                 moveSuccess: '✅ 引っ越し成功！',
                 brokerMissingKey: '❌ 生成失敗：GEMINI APIキーが未設定です。下で入力して保存してください。',
-                geminiPanelTitle: '🔐 API設定（折りたたみ）', geminiHint: '任意：画像生成APIキーを設定（未設定でも基本機能は利用可）', geminiApiDoc: '📘 Google API Keyの取得方法', geminiInputPh: 'GEMINI_API_KEY を貼り付け（入力は非表示）', geminiSaveKey: 'Keyを保存', geminiMaskNoKey: '現在：キー未設定', geminiMaskHasKey: '設定済みキー：',
+                geminiPanelTitle: '🔐 API設定（折りたたみ）', geminiHint: '任意：画像生成APIキーを設定（未設定でも基本機能は利用可）', geminiApiDoc: '📘 Google API Keyの取得方法', geminiInputPh: 'GEMINI_API_KEY を貼り付け（入力は非表示）', geminiBaseUrlPh: '任意：Gemini互換エンドポイント（例: https://example.com）', geminiSaveKey: '設定を保存', geminiMaskNoKey: '現在：キー未設定', geminiMaskHasKey: '設定済みキー：', geminiBaseUrlCurrent: '現在のエンドポイント：', geminiBaseUrlDefault: '現在のエンドポイント：公式デフォルト',
                 speedModeLabel: '生成モード', speedFast: '🍌2', speedQuality: '🍌Pro',
                 searchPlaceholder: 'アセット検索（desk / sofa / star）', loaded: '読み込み済み', allAssets: '全アセット',
                 chooseImage: '素材アップロード', confirmUpload: '確定して更新', resetToDefault: '初期に戻す', restorePrevAsset: '前版に戻す', uploadPending: 'アップロード待ち', uploadTarget: '対象',
@@ -1446,6 +1449,7 @@
             const geminiHint = document.getElementById('gemini-config-hint'); if (geminiHint) geminiHint.textContent = t('geminiHint');
             const geminiDocLink = document.getElementById('gemini-api-doc-link'); if (geminiDocLink) geminiDocLink.textContent = t('geminiApiDoc');
             const geminiInput = document.getElementById('gemini-api-key-input'); if (geminiInput) geminiInput.placeholder = t('geminiInputPh');
+            const geminiBaseUrlInput = document.getElementById('gemini-base-url-input'); if (geminiBaseUrlInput) geminiBaseUrlInput.placeholder = t('geminiBaseUrlPh');
             const geminiSaveBtn = document.getElementById('btn-save-gemini-key'); if (geminiSaveBtn) geminiSaveBtn.textContent = t('geminiSaveKey');
 
             setPh('asset-search', 'searchPlaceholder');
@@ -2859,16 +2863,23 @@ function toggleBrokerPanel() {
                 if (data && data.ok) {
                     window.geminiConfig = {
                         hasKey: !!data.has_api_key,
-                        model: data.gemini_model || 'nanobanana-pro'
+                        model: data.gemini_model || 'nanobanana-pro',
+                        baseUrl: data.gemini_base_url || ''
                     };
                     const box = document.getElementById('asset-gemini-config');
                     if (box) box.style.display = 'block';
                     const ms = document.getElementById('gemini-mask-status');
                     if (ms) {
-                        ms.textContent = data.has_api_key
+                        const keyText = data.has_api_key
                             ? `${t('geminiMaskHasKey')} ${data.api_key_masked || ''}`
                             : t('geminiMaskNoKey');
+                        const endpointText = data.gemini_base_url
+                            ? `${t('geminiBaseUrlCurrent')} ${data.gemini_base_url}`
+                            : t('geminiBaseUrlDefault');
+                        ms.textContent = `${keyText} · ${endpointText}`;
                     }
+                    const baseUrlInput = document.getElementById('gemini-base-url-input');
+                    if (baseUrlInput) baseUrlInput.value = data.gemini_base_url || '';
                 }
             } catch (e) {}
         }
@@ -2877,15 +2888,17 @@ function toggleBrokerPanel() {
             const input = document.getElementById('gemini-api-key-input');
             const msg = document.getElementById('gemini-config-msg');
             const key = (input?.value || '').trim();
-            if (!key) {
-                if (msg) msg.textContent = '请输入有效 API Key';
+            const baseUrlInput = document.getElementById('gemini-base-url-input');
+            const baseUrl = (baseUrlInput?.value || '').trim();
+            if (!key && !baseUrl) {
+                if (msg) msg.textContent = '请至少填写 API Key 或自定义端点';
                 return;
             }
             try {
                 const res = await fetch('/config/gemini', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ api_key: key, model: 'nanobanana-pro' })
+                    body: JSON.stringify({ api_key: key, model: 'nanobanana-pro', base_url: baseUrl })
                 });
                 const data = await res.json();
                 if (!data.ok) {

@@ -627,6 +627,7 @@ def _generate_rpg_background_to_webp(out_webp_path: str, width: int = 1280, heig
     api_key = (runtime_cfg.get("gemini_api_key") or "").strip()
     if not api_key:
         raise RuntimeError("MISSING_API_KEY")
+    base_url = (runtime_cfg.get("gemini_base_url") or "").strip()
     themes = [
         "8-bit dungeon guild room",
         "8-bit stardew-valley inspired cozy farm tavern",
@@ -707,6 +708,10 @@ def _generate_rpg_background_to_webp(out_webp_path: str, width: int = 1280, heig
     # 运行时配置优先：只保留 GEMINI_API_KEY，避免脚本因双 key 报错
     env.pop("GOOGLE_API_KEY", None)
     env["GEMINI_API_KEY"] = api_key
+    if base_url:
+        env["GEMINI_BASE_URL"] = base_url
+    else:
+        env.pop("GEMINI_BASE_URL", None)
 
     def _run_cmd(cmd_args):
         return subprocess.run(cmd_args, capture_output=True, text=True, env=env, timeout=240)
@@ -1828,6 +1833,7 @@ def gemini_config_get():
             "has_api_key": bool(key),
             "api_key_masked": masked,
             "gemini_model": _normalize_user_model(cfg.get("gemini_model") or "nanobanana-pro"),
+            "gemini_base_url": (cfg.get("gemini_base_url") or "").strip(),
         })
     except Exception as e:
         return jsonify({"ok": False, "msg": str(e)}), 500
@@ -1842,7 +1848,8 @@ def gemini_config_set():
         data = request.get_json(silent=True) or {}
         api_key = (data.get("api_key") or "").strip()
         model = _normalize_user_model((data.get("model") or "").strip() or "nanobanana-pro")
-        payload = {"gemini_model": model}
+        base_url = (data.get("base_url") or "").strip()
+        payload = {"gemini_model": model, "gemini_base_url": base_url}
         if api_key:
             payload["gemini_api_key"] = api_key
         save_runtime_config(payload)

@@ -14,8 +14,9 @@ Expected interface (called by Star Office UI backend):
     [--reference-image /path/to/ref.webp]
 
 Environment:
-  GEMINI_API_KEY  - Google AI API key (required)
-  GEMINI_MODEL    - override model name (optional, --model takes precedence)
+  GEMINI_API_KEY   - Google AI API key (required)
+  GEMINI_MODEL     - override model name (optional, --model takes precedence)
+  GEMINI_BASE_URL  - optional custom Gemini-compatible base URL
 
 Output (last line of stdout):
   {"files": ["/tmp/xxx/generated_0.png"]}
@@ -85,7 +86,14 @@ def main():
         sys.exit(1)
 
     # Initialize client
-    client = genai.Client(api_key=api_key)
+    base_url = os.environ.get("GEMINI_BASE_URL", "").strip()
+    if base_url:
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(base_url=base_url),
+        )
+    else:
+        client = genai.Client(api_key=api_key)
 
     # Build prompt parts
     contents = []
