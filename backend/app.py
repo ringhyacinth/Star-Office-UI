@@ -1108,28 +1108,38 @@ def leave_agent():
 
         agent_id = (data.get("agentId") or "").strip()
         name = (data.get("name") or "").strip()
-        if not agent_id and not name:
-            return jsonify({"ok": False, "msg": "请提供 agentId 或名字"}), 400
+        join_key = (data.get("joinKey") or "").strip()
+        owner_authed = _is_asset_editor_authed()
+
+        if owner_authed:
+            if not agent_id and not name:
+                return jsonify({"ok": False, "msg": "请提供 agentId 或名字"}), 400
+        else:
+            if not agent_id or not join_key:
+                return jsonify({"ok": False, "msg": "请提供 agentId 和 joinKey"}), 400
 
         agents = load_agents_state()
 
         target = None
         if agent_id:
             target = next((a for a in agents if a.get("agentId") == agent_id and not a.get("isMain")), None)
-        if (not target) and name:
+        if owner_authed and (not target) and name:
             # fallback: remove by name only if agentId not provided
             target = next((a for a in agents if a.get("name") == name and not a.get("isMain")), None)
 
         if not target:
             return jsonify({"ok": False, "msg": "没有找到要离开的 agent"}), 404
 
-        join_key = target.get("joinKey")
+        if not owner_authed and target.get("joinKey") != join_key:
+            return jsonify({"ok": False, "msg": "joinKey 不匹配"}), 403
+
+        target_join_key = target.get("joinKey")
         new_agents = [a for a in agents if a.get("isMain") or a.get("agentId") != target.get("agentId")]
 
         # Optional: free key back to unused after leave
         keys_data = load_join_keys()
-        if join_key:
-            key_item = next((k for k in keys_data.get("keys", []) if k.get("key") == join_key), None)
+        if target_join_key:
+            key_item = next((k for k in keys_data.get("keys", []) if k.get("key") == target_join_key), None)
             if key_item:
                 key_item["used"] = False
                 key_item["usedBy"] = None

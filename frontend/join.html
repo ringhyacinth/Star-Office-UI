@@ -124,6 +124,7 @@
     </div>
 
     <script>
+        const STORAGE_KEY = 'starOfficeJoinSession';
         const joinBtn = document.getElementById('joinBtn');
         const leaveBtn = document.getElementById('leaveBtn');
         const statusDiv = document.getElementById('status');
@@ -134,6 +135,35 @@
             statusDiv.style.display = 'block';
             statusDiv.textContent = text;
             statusDiv.className = 'status ' + (ok ? 'ok' : 'error');
+        }
+
+        function loadSavedSession() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                return parsed && typeof parsed === 'object' ? parsed : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function saveSession(sessionInfo) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(sessionInfo));
+        }
+
+        function clearSession() {
+            localStorage.removeItem(STORAGE_KEY);
+        }
+
+        function prefillFromSessionOrQuery() {
+            const saved = loadSavedSession();
+            const params = new URLSearchParams(window.location.search);
+            const nameFromQuery = (params.get('name') || '').trim();
+            const joinKeyFromQuery = (params.get('joinKey') || '').trim();
+
+            agentNameInput.value = nameFromQuery || (saved?.name || '');
+            joinKeyInput.value = joinKeyFromQuery || (saved?.joinKey || '');
         }
 
         async function join() {
@@ -155,6 +185,11 @@
                 });
                 const data = await response.json();
                 if (data.ok) {
+                    saveSession({
+                        agentId: data.agentId || '',
+                        joinKey,
+                        name
+                    });
                     showStatus('加入成功！刷新办公室就能看到你啦 ✨', true);
                 } else {
                     showStatus(data.msg || '加入失败', false);
@@ -166,18 +201,22 @@
 
         async function leave() {
             const name = agentNameInput.value.trim();
-            if (!name) {
-                showStatus('请先输入你要离开的名字～', false);
+            const saved = loadSavedSession();
+            const agentId = (saved?.agentId || '').trim();
+            const joinKey = (saved?.joinKey || '').trim() || joinKeyInput.value.trim();
+            if (!agentId || !joinKey) {
+                showStatus('请先通过这个页面加入一次，才能安全离开～', false);
                 return;
             }
             try {
                 const response = await fetch('/leave-agent', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name })
+                    body: JSON.stringify({ agentId, joinKey, name })
                 });
                 const data = await response.json();
                 if (data.ok) {
+                    clearSession();
                     showStatus('已离开办公室 👋', true);
                 } else {
                     showStatus(data.msg || '离开失败', false);
@@ -189,6 +228,7 @@
 
         joinBtn.addEventListener('click', join);
         leaveBtn.addEventListener('click', leave);
+        prefillFromSessionOrQuery();
     </script>
 </body>
 </html>
