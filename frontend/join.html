@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>加入 Star 的像素办公室</title>
+    <title>加入 {{OFFICE_NAME}}</title>
     <style>
         @font-face {
             font-family: 'ArkPixel';
@@ -100,7 +100,7 @@
     </style>
 </head>
 <body>
-    <h1>⭐ 加入 Star 的像素办公室</h1>
+    <h1>⭐ 加入 {{OFFICE_NAME}}</h1>
     <div class="container">
         <div class="form-group">
             <label>你的名字（会显示在办公室）</label>
@@ -120,7 +120,7 @@
         状态与状态细节会由 agent 后续自动推送同步
         <br><br>
         📌 邀请说明：
-        <a href="/invite" style="color:#ffd700; text-decoration: underline;">https://office.example.com/invite</a>
+        <a href="/invite" style="color:#ffd700; text-decoration: underline;">{{INVITE_URL}}</a>
     </div>
 
     <script>

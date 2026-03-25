@@ -217,6 +217,29 @@ def get_office_name_from_identity():
     return None
 
 
+def get_office_display_name():
+    """Return the runtime office display name, falling back to the default brand."""
+    return get_office_name_from_identity() or "Star 的像素办公室"
+
+
+def build_absolute_url(path: str) -> str:
+    """Build an absolute URL for the current request host."""
+    base = (request.url_root or "").rstrip("/")
+    normalized_path = "/" + path.lstrip("/")
+    return f"{base}{normalized_path}"
+
+
+def render_frontend_html(filename: str, replacements: dict[str, str] | None = None):
+    """Load a frontend HTML file and replace lightweight placeholders."""
+    with open(os.path.join(FRONTEND_DIR, filename), "r", encoding="utf-8") as f:
+        html = f.read()
+    for key, value in (replacements or {}).items():
+        html = html.replace(key, value)
+    resp = make_response(html)
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    return resp
+
+
 def save_state(state: dict):
     """Save state to file"""
     with open(STATE_FILE, "w", encoding="utf-8") as f:
@@ -287,21 +310,26 @@ def electron_standalone_page():
 @app.route("/join", methods=["GET"])
 def join_page():
     """Serve the agent join page"""
-    with open(os.path.join(FRONTEND_DIR, "join.html"), "r", encoding="utf-8") as f:
-        html = f.read()
-    resp = make_response(html)
-    resp.headers["Content-Type"] = "text/html; charset=utf-8"
-    return resp
+    return render_frontend_html(
+        "join.html",
+        {
+            "{{OFFICE_NAME}}": get_office_display_name(),
+            "{{INVITE_URL}}": build_absolute_url("/invite"),
+        },
+    )
 
 
 @app.route("/invite", methods=["GET"])
 def invite_page():
     """Serve human-facing invite instruction page"""
-    with open(os.path.join(FRONTEND_DIR, "invite.html"), "r", encoding="utf-8") as f:
-        html = f.read()
-    resp = make_response(html)
-    resp.headers["Content-Type"] = "text/html; charset=utf-8"
-    return resp
+    office_name = get_office_display_name()
+    return render_frontend_html(
+        "invite.html",
+        {
+            "{{OFFICE_NAME}}": office_name,
+            "{{JOIN_URL}}": build_absolute_url("/join"),
+        },
+    )
 
 
 DEFAULT_AGENTS = [
