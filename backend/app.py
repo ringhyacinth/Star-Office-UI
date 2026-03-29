@@ -221,6 +221,24 @@ def save_state(state: dict):
     """Save state to file"""
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=2)
+    _sync_main_agent_state(state)
+
+
+def _sync_main_agent_state(state: dict):
+    """Sync main agent entry in agents-state.json when state.json changes."""
+    try:
+        agents = load_agents_state()
+        main = next((a for a in agents if a.get("isMain")), None)
+        if not main:
+            return
+        s = state.get("state", "idle")
+        main["state"] = s
+        main["detail"] = state.get("detail", "")
+        main["updated_at"] = state.get("updated_at", datetime.now().isoformat())
+        main["area"] = state_to_area(s)
+        save_agents_state(agents)
+    except Exception:
+        pass  # Best-effort; non-fatal
 
 
 def ensure_electron_standalone_snapshot():
