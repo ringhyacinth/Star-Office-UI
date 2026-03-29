@@ -42,6 +42,29 @@ def load_state():
 def save_state(state):
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=2)
+    _sync_main_agent(state)
+
+
+def _sync_main_agent(state):
+    """Sync main agent state to agents-state.json so multi-agent view reflects updates."""
+    agents_file = os.path.join(os.path.dirname(STATE_FILE), "agents-state.json")
+    try:
+        if not os.path.exists(agents_file):
+            return
+        with open(agents_file, "r", encoding="utf-8") as f:
+            agents = json.load(f)
+        main = next((a for a in agents if a.get("isMain")), None)
+        if not main:
+            return
+        s = state.get("state", "idle")
+        main["state"] = s
+        main["detail"] = state.get("detail", "")
+        main["updated_at"] = state.get("updated_at", datetime.now().isoformat())
+        main["area"] = "breakroom" if s == "idle" else "writing"
+        with open(agents_file, "w", encoding="utf-8") as f:
+            json.dump(agents, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass  # Best-effort sync; non-fatal
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
