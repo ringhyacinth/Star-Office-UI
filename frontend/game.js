@@ -568,6 +568,16 @@ function create() {
   fetchStatus();
   fetchAgents();
 
+  // 页面可见性变化时立即刷新状态（防止后台标签页停止更新）
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      lastFetch = 0;  // 强制立即刷新
+      lastAgentsFetch = 0;
+      fetchStatus();
+      fetchAgents();
+    }
+  });
+
   // 可选调试：仅在显式开启 debug 模式时渲染测试用尼卡 agent
   let debugAgents = false;
   try {
@@ -713,23 +723,21 @@ function fetchStatus() {
         typewriterText = '';
         typewriterIndex = 0;
 
-        pendingDesiredState = null;
+        pendingDesiredState = nextState;
         currentState = nextState;
+        targetX = areas[STATES[nextState].area].x;
+        targetY = areas[STATES[nextState].area].y;
 
         if (nextState === 'idle') {
-          if (game.textures.exists('sofa_busy')) {
-            sofa.setTexture('sofa_busy');
-            sofa.anims.play('sofa_busy', true);
-          }
-          star.setVisible(false);
-          star.anims.stop();
+          // idle：显示 star_idle 猫（在 breakroom 位置），隐藏工作猫
+          star.setVisible(true);
+          star.anims.play('star_idle', true);
           if (window.starWorking) {
             window.starWorking.setVisible(false);
             window.starWorking.anims.stop();
           }
         } else if (nextState === 'error') {
-          sofa.anims.stop();
-          sofa.setTexture('sofa_idle');
+          // error：隐藏所有猫
           star.setVisible(false);
           star.anims.stop();
           if (window.starWorking) {
@@ -737,8 +745,7 @@ function fetchStatus() {
             window.starWorking.anims.stop();
           }
         } else if (nextState === 'syncing') {
-          sofa.anims.stop();
-          sofa.setTexture('sofa_idle');
+          // syncing：隐藏所有猫
           star.setVisible(false);
           star.anims.stop();
           if (window.starWorking) {
@@ -746,8 +753,7 @@ function fetchStatus() {
             window.starWorking.anims.stop();
           }
         } else {
-          sofa.anims.stop();
-          sofa.setTexture('sofa_idle');
+          // writing/researching/executing：显示工作猫，隐藏 idle 猫
           star.setVisible(false);
           star.anims.stop();
           if (window.starWorking) {
@@ -820,8 +826,8 @@ function moveStar(time) {
           pendingDesiredState = null;
 
           if (currentState === 'idle') {
-            star.setVisible(false);
-            star.anims.stop();
+            star.setVisible(true);
+            star.anims.play('star_idle', true);
             if (window.starWorking) {
               window.starWorking.setVisible(false);
               window.starWorking.anims.stop();
@@ -843,15 +849,11 @@ function moveStar(time) {
         pendingDesiredState = null;
 
         if (currentState === 'idle') {
-          star.setVisible(false);
-          star.anims.stop();
+          star.setVisible(true);
+          star.anims.play('star_idle', true);
           if (window.starWorking) {
             window.starWorking.setVisible(false);
             window.starWorking.anims.stop();
-          }
-          if (game.textures.exists('sofa_busy')) {
-            sofa.setTexture('sofa_busy');
-            sofa.anims.play('sofa_busy', true);
           }
         } else {
           star.setVisible(false);
@@ -860,8 +862,6 @@ function moveStar(time) {
             window.starWorking.setVisible(true);
             window.starWorking.anims.play('star_working', true);
           }
-          sofa.anims.stop();
-          sofa.setTexture('sofa_idle');
         }
       }
     }
