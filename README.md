@@ -1,6 +1,6 @@
 # Star Office UI
 
-🌐 Language: **中文** | [English](./README.en.md) | [日本語](./README.ja.md)
+🌐 Language: **中文** | [한국어](./README.ko.md) | [English](./README.en.md) | [日本語](./README.ja.md)
 
 ![Star Office UI 封面](docs/screenshots/readme-cover-2.jpg)
 
