@@ -1141,7 +1141,7 @@
     
     <div id="main-stage">
         <div id="game-container">
-            <div id="game-skeleton"><div class="hint">正在进入像素办公室…</div></div>
+            <div id="game-skeleton"><div class="hint" id="loading-skeleton">正在进入像素办公室…</div></div>
             <div id="status-text">加载中...</div>
         </div>
     
@@ -1162,10 +1162,10 @@
         <div id="control-bar">
             <div id="control-bar-title">Star 状态</div>
             <div id="control-buttons">
-                <button id="btn-state-idle" onclick="setState('idle','待命')">待命</button>
-                <button id="btn-state-writing" onclick="setState('writing','工作中')">工作</button>
-                <button id="btn-state-syncing" onclick="setState('syncing','同步中')">同步</button>
-                <button id="btn-state-error" onclick="setState('error','报警中')">报警</button>
+                <button id="btn-state-idle" onclick="setState('idle',t('detailIdle'))">待命</button>
+                <button id="btn-state-writing" onclick="setState('writing',t('detailWriting'))">工作</button>
+                <button id="btn-state-syncing" onclick="setState('syncing',t('detailSyncing'))">同步</button>
+                <button id="btn-state-error" onclick="setState('error',t('detailError'))">报警</button>
                 <button id="btn-open-drawer" onclick="toggleAssetDrawer()">装修房间</button>
             </div>
         </div>
@@ -1174,7 +1174,7 @@
         <div id="guest-agent-panel">
             <div id="guest-agent-panel-title">访 客 列 表</div>
             <div id="guest-agent-list">
-                <div style="color:#9ca3af;font-size:12px;text-align:center;padding:20px 0;">正在加载访客...</div>
+                <div id="guest-loading" style="color:#9ca3af;font-size:12px;text-align:center;padding:20px 0;">正在加载访客...</div>
             </div>
             </div>
         </div>
@@ -1318,7 +1318,18 @@
                 assetHintDefault: '通用素材：建议保持原图尺寸、透明通道与视觉重心一致，避免错位或失真',
                 showCoords: '显示坐标', hideCoords: '隐藏坐标', moveView: '移动视野', lockView: '锁定视野',
                 memoTitle: '昨 日 小 记', guestTitle: '访 客 列 表', officeTitle: '海辛小龙虾的办公室',
-                loadingOffice: '正在加载 Star 的像素办公室...'
+                loadingOffice: '正在加载 Star 的像素办公室...',
+                tabTitle: 'Star 的像素办公室',
+                loadingSkeleton: '正在进入像素办公室…',
+                loadingStatus: '加载中...',
+                memoLoading: '加载中...',
+                memoEmpty: '暂无昨日日记',
+                memoError: '加载失败',
+                guestLoading: '正在加载访客...',
+                detailIdle: '待命',
+                detailWriting: '工作中',
+                detailSyncing: '同步中',
+                detailError: '报警中'
             },
             en: {
                 controlTitle: 'Star Status',
@@ -1346,7 +1357,18 @@
                 assetHintDefault: 'Generic asset: keep source size, alpha channel, and visual anchor to avoid drift/distortion',
                 showCoords: 'Show Coords', hideCoords: 'Hide Coords', moveView: 'Pan View', lockView: 'Lock View',
                 memoTitle: 'YESTERDAY NOTES', guestTitle: 'VISITOR LIST', officeTitle: 'Haixin Lobster Office',
-                loadingOffice: 'Loading Star’s pixel office...'
+                loadingOffice: "Loading Star's pixel office...",
+                tabTitle: "Star's Pixel Office",
+                loadingSkeleton: 'Entering the pixel office…',
+                loadingStatus: 'Loading...',
+                memoLoading: 'Loading...',
+                memoEmpty: 'No notes from yesterday',
+                memoError: 'Failed to load',
+                guestLoading: 'Loading visitors...',
+                detailIdle: 'On standby',
+                detailWriting: 'Working',
+                detailSyncing: 'Syncing',
+                detailError: 'Alert'
             },
             ja: {
                 controlTitle: 'Star ステータス',
@@ -1374,7 +1396,18 @@
                 assetHintDefault: '汎用素材：元サイズ・透過・視覚アンカーを維持し、ズレや崩れを防いでください',
                 showCoords: '座標表示', hideCoords: '座標非表示', moveView: '視点移動', lockView: '視点固定',
                 memoTitle: '昨日のメモ', guestTitle: '訪問者リスト', officeTitle: 'ハイシン・ロブスターのオフィス',
-                loadingOffice: 'Star のピクセルオフィスを読み込み中...'
+                loadingOffice: 'Star のピクセルオフィスを読み込み中...',
+                tabTitle: 'Star のピクセルオフィス',
+                loadingSkeleton: 'ピクセルオフィスに入場中…',
+                loadingStatus: '読み込み中...',
+                memoLoading: '読み込み中...',
+                memoEmpty: '昨日の記録はありません',
+                memoError: '読み込み失敗',
+                guestLoading: '訪問者を読み込み中...',
+                detailIdle: '待機',
+                detailWriting: '作業中',
+                detailSyncing: '同期中',
+                detailError: '警報'
             }
         };
 
@@ -1455,14 +1488,24 @@
             setText('asset-reset-default-btn', 'resetToDefault');
             setText('asset-restore-prev-btn', 'restorePrevAsset');
 
-            const memoTitle = document.getElementById('memo-title');
-            if (memoTitle) memoTitle.textContent = t('memoTitle');
+            setText('memo-title', 'memoTitle');
             const guestTitle = document.getElementById('guest-agent-panel-title');
             if (guestTitle) guestTitle.textContent = t('guestTitle');
             const plaqueTitle = (typeof window.officeNameFromServer !== 'undefined' && window.officeNameFromServer) || t('officeTitle');
             if (window.officePlaqueText && window.officePlaqueText.setText) {
                 window.officePlaqueText.setText(plaqueTitle);
             }
+
+            // Update page title and HTML lang attribute
+            document.title = t('tabTitle');
+            const langAttr = uiLang === 'zh' ? 'zh-CN' : uiLang;
+            document.documentElement.lang = langAttr;
+
+            // Update loading/skeleton texts that are not part of the Phaser game
+            setText('loading-skeleton', 'loadingSkeleton');
+            setText('status-text', 'loadingStatus');
+            setText('memo-placeholder', 'memoLoading');
+            setText('guest-loading', 'guestLoading');
 
             const coordsBtn = document.getElementById('coords-toggle');
             if (coordsBtn) coordsBtn.textContent = showCoords ? t('hideCoords') : t('showCoords');
@@ -1559,11 +1602,11 @@
                     memoDate.textContent = data.date || '';
                     memoContent.innerHTML = data.memo.replace(/\n/g, '<br>');
                 } else {
-                    memoContent.innerHTML = '<div id="memo-placeholder">暂无昨日日记</div>';
+                    memoContent.innerHTML = `<div id="memo-placeholder">${t('memoEmpty')}</div>`;
                 }
             } catch (e) {
                 console.error('加载 memo 失败:', e);
-                memoContent.innerHTML = '<div id="memo-placeholder">加载失败</div>';
+                memoContent.innerHTML = `<div id="memo-placeholder">${t('memoError')}</div>`;
             }
         }
 
