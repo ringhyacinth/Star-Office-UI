@@ -2099,5 +2099,101 @@ if __name__ == "__main__":
             print("Security hardening: OK")
     print("=" * 50)
 
+@app.route("/api/noctua-audit-status", methods=["GET"])
+def noctua_audit_status():
+    """Leitura somente do status do consumidor Noctua (Issue #21).
+
+    O Star Office UI NUNCA inicia, para ou controla o consumidor — apenas
+    exibe o status.json produzido pelo NoctuaControlPlane. Fonte de verdade
+    única é o processo Noctua; este endpoint é read-only.
+    """
+    status_path = os.environ.get(
+        "NOCTUA_AUDIT_STATUS_PATH",
+        os.path.join(ROOT_DIR, "data", "noctua_audit_status.json"))
+    payload = _load_noctua_status(status_path)
+    return jsonify(payload), 200
+
+
+def _load_noctua_status(status_path: str) -> dict:
+    """Carrega status.json do Noctua e deriva cor/estado para o UI.
+
+    Sempre retorna um dict com `source` indicando se leu o arquivo vivo,
+    nunca inicia nem controla o processo.
+    """
+    try:
+        with open(status_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            raise ValueError("status.json não é objeto")
+    except FileNotFoundError:
+        return {
+            "source": "none",
+            "state": "gray",
+            "color": "gray",
+            "reason": "status.json não encontrado (consumidor nunca iniciado)",
+            "pid": None, "head": None, "started_at": None,
+            "last_poll_at": None, "last_success_at": None,
+            "last_error": None, "last_ack_task": None,
+        }
+    except Exception as exc:
+        return {
+            "source": "error",
+            "state": "red",
+            "color": "red",
+            "reason": f"falha ao ler status.json: {exc}",
+            "pid": None, "head": None, "started_at": None,
+            "last_poll_at": None, "last_success_at": None,
+            "last_error": str(exc), "last_ack_task": None,
+        }
+
+    # Deriva cor de heartbeat (Issue #21):
+    #  verde:  último poll <= 30s
+    #  amarelo: > 30s e <= 60s (ou erro transitório sem parada)
+    #  vermelho: > 60s, erro registrado, ou estado 'stopped'/parado
+    #  cinza:  arquivo nunca escrito / não iniciado
+    last_poll = data.get("last_poll_at")
+    color = "green"
+    reason = "heartbeat recente"
+    age_s = None
+    if last_poll:
+        try:
+            dt = datetime.fromisoformat(last_poll.replace("Z", "+00:00"))
+            if dt.tzinfo:
+                from datetime import timezone as _tz
+                age_s = (datetime.now(_tz.utc) - dt.astimezone(_tz.utc)).total_seconds()
+            else:
+                age_s = (datetime.utcnow() - dt).total_seconds()
+        except Exception:
+            age_s = None
+
+    if data.get("state") == "stopped":
+        color, reason = "red", "consumidor parado (shutdown cooperativo)"
+    elif data.get("last_error"):
+        # erro registrado mas processo ainda vivo: amarelo (não virar vermelho
+        # só por um ciclo falho, a menos que o heartbeat esteja velho)
+        color, reason = "yellow", f"erro de ciclo: {data.get('last_error')}"
+    elif age_s is None:
+        color, reason = "gray", "sem timestamp de poll"
+    elif age_s > 60:
+        color, reason = "red", f"sem heartbeat há {int(age_s)}s"
+    elif age_s > 30:
+        color, reason = "yellow", f"heartbeat atrasado ({int(age_s)}s)"
+
+    return {
+        "source": "live",
+        "state": data.get("state"),
+        "color": color,
+        "reason": reason,
+        "pid": data.get("pid"),
+        "head": data.get("head"),
+        "started_at": data.get("started_at"),
+        "last_poll_at": data.get("last_poll_at"),
+        "last_success_at": data.get("last_success_at"),
+        "last_error": data.get("last_error"),
+        "last_ack_task": data.get("last_ack_task"),
+        "heartbeat_age_s": int(age_s) if age_s is not None else None,
+    }
+
+
     app.run(host="0.0.0.0", port=backend_port, debug=False)
 

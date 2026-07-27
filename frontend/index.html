@@ -1129,6 +1129,13 @@
             }
         }
     </style>
+<style>
+  .noctua-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#888;}
+  .noctua-green{background:#2ecc71;}
+  .noctua-yellow{background:#f1c40f;}
+  .noctua-red{background:#e74c3c;}
+  .noctua-gray{background:#888;}
+</style>
 </head>
 <body>
     <!-- 加载遮罩 -->
@@ -4885,5 +4892,13 @@ function toggleBrokerPanel() {
         // 启动游戏
         initGame();
     </script>
+<div id="noctua-consumer-panel" style="position:fixed;top:8px;right:8px;z-index:9999;font:12px/1.4 monospace;color:#fff;background:rgba(0,0,0,0.72);border:1px solid #333;border-radius:8px;padding:8px 10px;min-width:200px;pointer-events:none;">
+  <div style="display:flex;align-items:center;gap:6px;">
+    <span id="noctua-dot" class="noctua-dot noctua-gray"></span>
+    <strong id="noctua-status">NOCTUA CONSUMER — …</strong>
+  </div>
+  <div id="noctua-detail" style="margin-top:4px;opacity:0.9;"></div>
+</div>
+<script src="/static/noctua-consumer-panel.js?v={{VERSION_TIMESTAMP}}"></script>
 </body>
 </html>
