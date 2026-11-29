@@ -1,5 +1,6 @@
 import { COLORS, TILE } from './config.js';
 import { Building } from './building.js';
+import { Town, TOWN_ART, townTileKey, townPropKey } from './town-view.js';
 import { FeedState } from './feed.js';
 import { CameraRig } from './camera.js';
 import { loaderProgress, loaderDone } from './loader.js';
@@ -29,6 +30,10 @@ const SEASON_LABEL = SEASONS[SEASON].label;
 // SOU-278: ?cats=0 puts every cat back on the Lodge's single sheet (the pre-ticket look), and
 // ?art=0 is the no-generated-art comparison mode, so neither loads the seven coat files.
 const CAT_ART = params.get('art') !== '0' && params.get('cats') !== '0';
+// GUL-2336: the town (rings of plots around one cowork) is what the page draws now; the
+// corridor Lodge is still one query away, so both are shippable and comparable.
+const LAYOUT = params.get('layout') === 'corridor' ? 'corridor' : 'town';
+const TOWN_ART_ON = params.get('art') !== '0';
 const hud = (text) => {
   const el = document.getElementById('status');
   if (el) el.textContent = text;
@@ -45,7 +50,13 @@ class OfficeScene extends Phaser.Scene {
     this.load.image('tiles-placeholder', 'assets/placeholder/tiles.png');
     // Generated art (SOU-158 contract). Any file that's missing falls back to its placeholder,
     // so a partial art drop renders fine. ?art=0 forces placeholders for comparison.
-    if (params.get('art') !== '0') {
+    if (TOWN_ART_ON) {
+      if (LAYOUT === 'town') {
+        // the town's own set 1 (GUL-2336): ground tiles and props, published by
+        // scripts/v3/publish_town_art.py; a missing file falls back to a flat tile
+        for (const [name, path] of TOWN_ART.tiles) this.load.image(townTileKey(name), path);
+        for (const [name, path] of TOWN_ART.props) this.load.image(townPropKey(name), path);
+      }
       const base = `assets/${ART_SET}`;
       this.load.image(`tiles-${ART_SET}`, `${base}/tiles.png`);
       for (const [name, path] of Object.entries(PROP_ART)) this.load.image(`prop-${name}`, path);
@@ -88,7 +99,7 @@ class OfficeScene extends Phaser.Scene {
       if (!this.textures.exists(`prop-${name}`)) continue;
       this.anims.create({ key: `prop-anim-${name}`, frames: this.anims.generateFrameNumbers(`prop-${name}`, { start: 0, end: frames - 1 }), frameRate, repeat: -1 });
     }
-    this.building = new Building(this, SEASON);
+    this.building = LAYOUT === 'corridor' ? new Building(this, SEASON) : new Town(this, { season: SEASON });
     for (const id of PINNED.length ? PINNED : DEMO ? ['demo-agent'] : []) this.building.addOffice(id, { arrive: false });
 
     this.card = new RoomCard(() => this.rig.overview());
@@ -117,18 +128,22 @@ class OfficeScene extends Phaser.Scene {
     // owner: "more agents <=> more cats in corridor": one cat per room, at least one, at most 8
     // SOU-278: main.js hands out the coats — each new cat wears one no other cat has until all
     // seven have been out, after which any coat may come round again.
+    // GUL-2336: the cats walk the corridor, so they come with the corridor's own world; the
+    // town has no corridor to walk yet and simply has no cats.
     const coats = [];
-    this.cats = new Cats(this, this.building, {
-      art: CAT_ART,
-      nextCoat: () => {
-        const coat = pickCoat(Math.random, coats);
-        coats.push(coat);
-        return coat;
-      },
-    });
-    const topUpCats = () => this.cats.topUp();
-    topUpCats();
-    this.events.on('building-grew', topUpCats);
+    if (LAYOUT === 'corridor') {
+      this.cats = new Cats(this, this.building, {
+        art: CAT_ART,
+        nextCoat: () => {
+          const coat = pickCoat(Math.random, coats);
+          coats.push(coat);
+          return coat;
+        },
+      });
+      const topUpCats = () => this.cats.topUp();
+      topUpCats();
+      this.events.on('building-grew', topUpCats);
+    }
     // the recording hook this ticket asks for: window.__lodge.cats.force('fight') runs one
     // interaction on the nearest pair, ignoring the roll and the cooldown (a second fight while one
     // is already on screen is still refused — that rule has no exception)
