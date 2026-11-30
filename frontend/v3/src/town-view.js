@@ -7,6 +7,7 @@
 // `Phaser` global, so every sprite, texture and rectangle is made inside a method.
 import { TILE, COLORS } from './config.js';
 import { layoutTown, buildTownGrid, townPath, PLOT_W, PLOT_H } from './town.js';
+import { townAgentsFor } from './rooms.js';
 import { townZones, isNight, houseLook } from './town-life.js';
 import { groundTileAt, TOWN_TILE_NAMES } from './town-tiles.js';
 import { townDecor, TOWN_PROP_NAMES } from './town-decor.js';
@@ -216,8 +217,9 @@ export class Town {
     const index = this.agents.length;
     this.agents.push(agentId);
     // a plot and a desk never move once they exist and the cowork is fixed, so a redraw is
-    // the whole rebuild: the residents already here keep the zones they had
-    this.layout = layoutTown(this.agents.map((name) => ({ name })));
+    // the whole rebuild: the residents already here keep the zones they had. The room is the
+    // agent's house kind, so the plot is drawn as the house the registry named.
+    this.layout = layoutTown(townAgentsFor(this.agents));
     this.grid = buildTownGrid(this.layout);
     for (const resident of this.offices.values()) resident.rebind(this.layout, this.grid);
     this.draw();

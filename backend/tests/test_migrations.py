@@ -327,7 +327,8 @@ class _InitialSchemaContract:
         self.assertIn(("token_hash",), uniques, "token_hash must be unique")
 
     def test_004_downgrade_and_reupgrade(self) -> None:
-        _run_alembic(self.url, "downgrade", "-1")
+        # 005_house_kinds sits on top of 004, so -1 lands on 005 -> 004; go past 004 instead.
+        _run_alembic(self.url, "downgrade", "003_drop_v1_roster")
         engine = self.connect(self.url)
         try:
             insp = sa.inspect(engine)

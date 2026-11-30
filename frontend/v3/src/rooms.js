@@ -1,7 +1,22 @@
-// Room types (SOU-195): which room an agent gets, as plain data. Rooms are Tiled maps in
-// maps/rooms/<type>.json built by scripts/v3/build_rooms.py.
+// House kinds (GUL-2337): what an agent's plot looks like, as plain data from the registry.
+// A kind names a house in the town; a room type names the Tiled map (maps/rooms/<type>.json,
+// built by scripts/v3/build_rooms.py) and the props a house of that kind is furnished from.
+import { HOUSE_KINDS, houseKindFor } from './town.js';
+
+export { HOUSE_KINDS };
 
 export const ROOM_TYPES = ['garage', 'serverroom', 'factory', 'mystery', 'tokenden', 'career', 'writer'];
+
+// The 11 house kinds the registry accepts, and the room each one stands in.
+export const FALLBACK_KIND = 'cottage';
+export const HOUSE_ROOMS = {
+  workshop: 'garage',
+  ops: 'serverroom',
+  cottage: 'factory',
+  mystery: 'mystery',
+  career: 'career',
+  writer: 'writer',
+};
 
 export const ROOM_NAMES = {
   garage: 'garage studio', serverroom: 'server room', factory: 'factory floor', mystery: 'mystery cabin',
@@ -20,10 +35,11 @@ const keyOf = (agent) => String(agent || '').trim().toLowerCase();
 const validHoodie = (h) =>
   h && typeof h === 'object' && ['h', 's', 'v'].every((k) => Number.isFinite(h[k])) ? { h: h.h, s: h.s, v: h.v } : null;
 
+// The registry stores a house kind; an old backend still sends a room type, which maps to it.
 export function setPersonality(agent, room) {
   if (!keyOf(agent)) return;
-  const type = room && ROOM_TYPES.includes(room.type) ? room.type : null;
-  personalities.set(keyOf(agent), { type, hoodie: validHoodie(room && room.hoodie) });
+  const kind = room && typeof room.type === 'string' ? houseKindFor(room.type) : FALLBACK_KIND;
+  personalities.set(keyOf(agent), { kind, hoodie: validHoodie(room && room.hoodie) });
 }
 
 // every entry of an agents read; entries without a name are skipped
@@ -34,9 +50,22 @@ export function setPersonalities(entries) {
 export const hasPersonality = (agent) => personalities.has(keyOf(agent));
 export const clearPersonalities = () => personalities.clear();
 
-export function roomTypeFor(agent) {
+// What a plot is drawn as: the registered kind, never the room name behind it.
+export function houseKindOf(agent) {
   const p = personalities.get(keyOf(agent));
-  return (p && p.type) || FALLBACK_ROOM;
+  return (p && p.kind) || FALLBACK_KIND;
+}
+
+// The room map a house of that kind stands in; kinds without a room of their own use the factory.
+export function roomTypeFor(agent) {
+  return HOUSE_ROOMS[houseKindOf(agent)] || FALLBACK_ROOM;
+}
+
+// The layout takes {name, room} and town.js turns each room into a kind: carry the kind through.
+export function townAgentsFor(names) {
+  return (Array.isArray(names) ? names : [])
+    .filter(Boolean)
+    .map((name) => ({ name, room: houseKindOf(name) }));
 }
 
 // Prop art: map object name -> served file. Names missing here (or files that fail to load)

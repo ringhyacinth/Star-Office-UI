@@ -66,23 +66,27 @@ database (migration 004, SOU-291):
 
 - `ingest_tokens` holds `sha256(token) → agent`: hashes only, so a DB dump is not a
   leaked token. Tokens can be revoked; an agent may hold several (rotation).
-- `agents.room_type` and `agents.hoodie` are the agent's **room personality**: one of the
-  renderer's room types and a character tint. `/events/agents` and `/public/agents` hand
-  them to the renderer as `room: {type, hoodie}`. Unset means the factory room and a hue
-  hashed from the name.
+- `agents.room_type` and `agents.hoodie` are the agent's **room personality**: a house
+  kind from the renderer's 11 (`frontend/v3/src/town.js HOUSE_KINDS`, migration 005) and a
+  character tint. `/events/agents` and `/public/agents` hand them to the renderer as
+  `room: {type, hoodie}`. Unset means a cottage and a hue hashed from the name.
 
 Register an agent where the backend's `DATABASE_URL` points (laptop, Mac, or
 `kubectl exec` into the ingest pod):
 
 ```bash
-uv run python backend/tokens.py register my-bot --room garage --hoodie 200,0.8,0.9   # token printed once
+uv run python backend/tokens.py register my-bot --room workshop --hoodie 200,0.8,0.9  # token printed once
 uv run python backend/tokens.py register my-bot --token-only | <your secret store>     # nothing on screen
-uv run python backend/tokens.py set-room my-bot --room serverroom                      # look only, no token
+uv run python backend/tokens.py set-room my-bot --room ops                             # look only, no token
 uv run python backend/tokens.py list                                                   # never shows a token or hash
 uv run python backend/tokens.py revoke my-bot
 ```
 
-Room types: `garage`, `serverroom`, `factory`, `mystery`, `tokenden`, `career`, `writer`.
+House kinds: `manor`, `mystery`, `ops`, `workshop`, `watchtower`, `library`, `writer`,
+`career`, `atelier`, `sandstone`, `cottage`. A house kind says what the plot looks like;
+`frontend/v3/src/rooms.js` decides which room map it stands in (`workshop` is the garage,
+`ops` the server room, `cottage` the factory, and the rest the mystery/career/writer rooms
+or the factory).
 Hoodie is `H,S,V`: hue 0–360, saturation and value multipliers 0–1.5 (`28,1,1` is the
 sheet's own orange). A changed look shows on the next page load.
 
