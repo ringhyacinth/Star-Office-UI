@@ -61,13 +61,13 @@ class _DbCase(unittest.TestCase):
 
 class RegisterTest(_DbCase):
     def test_register_creates_agent_with_personality_and_valid_token(self) -> None:
-        code, out, _ = self.cli("register", "builder", "--room", "garage", "--hoodie", "200,0.8,0.9")
+        code, out, _ = self.cli("register", "builder", "--room", "workshop", "--hoodie", "200,0.8,0.9")
         self.assertEqual(code, 0)
         token = out.splitlines()[1].strip()
         self.assertRegex(token, r"^[A-Za-z0-9_-]{32,}$")
         self.assertEqual(out.count(token), 1, "plaintext printed exactly once")
         self.assertNotIn(sha(token), out, "the digest is not printed")
-        self.assertEqual(self.agent_row("builder"), ("garage", {"h": 200, "s": 0.8, "v": 0.9}))
+        self.assertEqual(self.agent_row("builder"), ("workshop", {"h": 200, "s": 0.8, "v": 0.9}))
         with self.db.session_scope() as s:
             self.assertEqual(self.db.agent_for_token_hash(s, sha(token)).name, "builder")
 
@@ -83,10 +83,10 @@ class RegisterTest(_DbCase):
         with self.db.session_scope() as s:
             self.assertEqual(sum(self.db.active_token_counts(s).values()), 2)
 
-    def test_bad_room_lists_valid_types(self) -> None:
-        code, _, err = self.cli("register", "builder", "--room", "nope")
+    def test_bad_room_lists_valid_kinds(self) -> None:
+        code, _, err = self.cli("register", "builder", "--room", "garage")
         self.assertEqual(code, 1)
-        for room in tokens.ROOM_TYPES:
+        for room in tokens.HOUSE_KINDS:
             self.assertIn(room, err)
         self.assertIsNone(self.agent_row("builder"), "nothing written on a bad flag")
 
@@ -100,9 +100,9 @@ class RegisterTest(_DbCase):
 
 class SetRoomListRevokeTest(_DbCase):
     def test_set_room_without_token(self) -> None:
-        code, out, _ = self.cli("set-room", "hermes-x", "--room", "serverroom", "--hoodie", "125,0.8,0.8")
+        code, out, _ = self.cli("set-room", "hermes-x", "--room", "ops", "--hoodie", "125,0.8,0.8")
         self.assertEqual(code, 0, out)
-        self.assertEqual(self.agent_row("hermes-x"), ("serverroom", {"h": 125, "s": 0.8, "v": 0.8}))
+        self.assertEqual(self.agent_row("hermes-x"), ("ops", {"h": 125, "s": 0.8, "v": 0.8}))
         with self.db.session_scope() as s:
             self.assertEqual(self.db.active_token_counts(s), {})
 
@@ -110,12 +110,12 @@ class SetRoomListRevokeTest(_DbCase):
         self.assertEqual(self.cli("set-room", "x")[0], 1)
 
     def test_list_shows_no_secret(self) -> None:
-        _, out, _ = self.cli("register", "builder", "--room", "garage")
+        _, out, _ = self.cli("register", "builder", "--room", "workshop")
         token = out.splitlines()[1].strip()
         code, listing, _ = self.cli("list")
         self.assertEqual(code, 0)
         self.assertIn("builder", listing)
-        self.assertIn("garage", listing)
+        self.assertIn("workshop", listing)
         self.assertNotIn(token, listing)
         self.assertIsNone(re.search(r"[0-9a-f]{64}", listing), "no digest in list output")
 
@@ -156,25 +156,25 @@ class EventsAgentsRoomTest(_DbCase):
     def test_room_in_events_agents(self) -> None:
         import app
 
-        self.cli("set-room", "styled", "--room", "garage", "--hoodie", "10,0.5,0.9")
+        self.cli("set-room", "styled", "--room", "workshop", "--hoodie", "10,0.5,0.9")
         client = app.app.test_client()
         for name in ("styled", "plain"):
             ev = {"version": 1, "agent": name, "event_type": "tool_call",
                   "timestamp": "2026-10-18T10:00:00Z", "payload": {"tool": "Edit", "status": "ok"}}
             self.assertEqual(client.post("/events", json=ev).status_code, 201)
         entries = {e["agent"]: e for e in client.get("/events/agents?since=2026-10-18T00:00:00Z").get_json()}
-        self.assertEqual(entries["styled"]["room"], {"type": "garage", "hoodie": {"h": 10, "s": 0.5, "v": 0.9}})
+        self.assertEqual(entries["styled"]["room"], {"type": "workshop", "hoodie": {"h": 10, "s": 0.5, "v": 0.9}})
         self.assertEqual(entries["plain"]["room"], {"type": None, "hoodie": None})
 
 
-class RoomTypesPinnedTest(unittest.TestCase):
-    def test_room_types_match_the_renderer(self) -> None:
-        with open(os.path.join(REPO_ROOT, "frontend", "v3", "src", "rooms.js"), encoding="utf-8") as fh:
+class HouseKindsPinnedTest(unittest.TestCase):
+    def test_house_kinds_match_the_renderer(self) -> None:
+        with open(os.path.join(REPO_ROOT, "frontend", "v3", "src", "town.js"), encoding="utf-8") as fh:
             js = fh.read()
-        match = re.search(r"export const ROOM_TYPES = \[([^\]]*)\]", js)
+        match = re.search(r"export const HOUSE_KINDS\s*=\s*\[(.*?)\]", js, re.S)
         self.assertIsNotNone(match)
         renderer = tuple(re.findall(r"'([a-z]+)'", match.group(1)))
-        self.assertEqual(tokens.ROOM_TYPES, renderer)
+        self.assertEqual(tokens.HOUSE_KINDS, renderer)
 
 
 class EndToEndTest(unittest.TestCase):

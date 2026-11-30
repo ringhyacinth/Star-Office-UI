@@ -4,8 +4,8 @@
 The repo knows no agent. Who may write, and how each room looks, is data in the
 database ``DATABASE_URL`` points at (migration 004, SOU-291)::
 
-    uv run python backend/tokens.py register builder --room garage --hoodie 200,0.8,0.9
-    uv run python backend/tokens.py set-room builder --room serverroom
+    uv run python backend/tokens.py register builder --room workshop --hoodie 200,0.8,0.9
+    uv run python backend/tokens.py set-room builder --room ops
     uv run python backend/tokens.py list
     uv run python backend/tokens.py revoke builder
     uv run python backend/tokens.py import-env        # SOU_INGEST_TOKENS -> database
@@ -32,9 +32,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import ingest_auth
 
-# The renderer's room maps (frontend/v3/src/rooms.js ROOM_TYPES); a test pins
-# the two lists together.
-ROOM_TYPES = ("garage", "serverroom", "factory", "mystery", "tokenden", "career", "writer")
+# The 11 house kinds of the renderer (frontend/v3/src/town.js HOUSE_KINDS), in the same
+# order: a test pins the two lists together. A house kind is what an agent's plot looks like;
+# the room map it stands in is the renderer's business (frontend/v3/src/rooms.js).
+HOUSE_KINDS = (
+    "manor", "mystery", "ops", "workshop", "watchtower",
+    "library", "writer", "career", "atelier", "sandstone", "cottage",
+)
 AGENT_TYPE = "guest"  # what POST /events registers unknown agents as
 
 
@@ -53,8 +57,8 @@ def parse_room(value):
     if value is None:
         return None
     room = value.strip().lower()
-    if room not in ROOM_TYPES:
-        raise CliError(f"--room: {value!r} is not a room type; pick one of {', '.join(ROOM_TYPES)}")
+    if room not in HOUSE_KINDS:
+        raise CliError(f"--room: {value!r} is not a house kind; pick one of {', '.join(HOUSE_KINDS)}")
     return room
 
 
@@ -192,7 +196,7 @@ def build_parser():
     sub = parser.add_subparsers(dest="command", required=True)
 
     def personality(p):
-        p.add_argument("--room", help=f"room type: {', '.join(ROOM_TYPES)}")
+        p.add_argument("--room", help=f"house kind: {', '.join(HOUSE_KINDS)}")
         p.add_argument("--hoodie", help="character tint H,S,V, e.g. 125,0.8,0.8")
 
     p = sub.add_parser("register", help="create the agent if needed and mint a token for it")
