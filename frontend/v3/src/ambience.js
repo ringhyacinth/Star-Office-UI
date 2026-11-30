@@ -41,6 +41,35 @@ const LIGHTS = {
   reading_chair: { fx: 0.8, fy: 0.2, r: 44, color: 0xffb060, a: 0.3 },
 };
 
+// Which texture(s) each season's weather emits, read from SEASONS so a new season is a data edit.
+// The town path (main.js) creates exactly these before it spawns the weather; the corridor path
+// gets them from ensureAmbienceTextures().
+export const WEATHER_TEXTURES = Object.fromEntries(
+  Object.entries(SEASONS).map(([name, s]) => [name, s.weather && s.weather.texture ? [s.weather.texture] : []]),
+);
+
+/** The weather textures themselves: snow, leaves, petals, fireflies. Safe to call twice. */
+export function ensureWeatherTextures(scene) {
+  if (!scene.textures.exists('flake')) {
+    const g = scene.make.graphics({ x: 0, y: 0 }, false);
+    g.fillStyle(0xffffff).fillRect(0, 0, 2, 2);
+    g.generateTexture('flake', 2, 2);
+    g.destroy();
+  }
+  // SOU-273 season weather: leaves, petals and fireflies, each a small strip whose frames are
+  // numbered 0..n-1 so an emitter picks one at random with `frame: [0, 1, ...]`.
+  particleSheet(scene, 'leaf', 6, 6, [
+    (c, x) => drawLeaf(c, x, 0xd9822b, 0x9a5a18),
+    (c, x) => drawLeaf(c, x, 0xb8392e, 0x7e241c),
+    (c, x) => drawLeaf(c, x, 0x8a5a2b, 0x5c3a18),
+  ]);
+  particleSheet(scene, 'petal', 4, 4, [
+    (c, x) => drawPetal(c, x, 0xf2a6c0),
+    (c, x) => drawPetal(c, x, 0xf6f2f7),
+  ]);
+  particleSheet(scene, 'firefly', 3, 3, [(c, x) => drawFirefly(c, x)]);
+}
+
 export function ensureAmbienceTextures(scene) {
   if (!scene.textures.exists('glow')) {
     const size = 128;
@@ -54,12 +83,7 @@ export function ensureAmbienceTextures(scene) {
     ctx.fillRect(0, 0, size, size);
     tex.refresh();
   }
-  if (!scene.textures.exists('flake')) {
-    const g = scene.make.graphics({ x: 0, y: 0 }, false);
-    g.fillStyle(0xffffff).fillRect(0, 0, 2, 2);
-    g.generateTexture('flake', 2, 2);
-    g.destroy();
-  }
+  ensureWeatherTextures(scene);
   if (!scene.textures.exists('ph-cat-walk')) drawCat(scene);
   // SOU-278: SOU-277 publishes assets/cats/<coat>.png — an 8-frame 256x32 strip per coat — and a
   // 4-frame 48x32 fight cloud. Until a file lands (and in any checkout with no art drop) the SAME
@@ -68,18 +92,6 @@ export function ensureAmbienceTextures(scene) {
   for (const coat of COATS) drawCoatSheet(scene, coat);
   if (!scene.textures.exists(FIGHT_CLOUD.key)) drawFightCloud(scene);
   if (!scene.textures.exists('cat-heart')) drawHeart(scene);
-  // SOU-273 season weather: leaves, petals and fireflies, each a small strip whose frames are
-  // numbered 0..n-1 so an emitter picks one at random with `frame: [0, 1, ...]`.
-  particleSheet(scene, 'leaf', 6, 6, [
-    (c, x) => drawLeaf(c, x, 0xd9822b, 0x9a5a18),
-    (c, x) => drawLeaf(c, x, 0xb8392e, 0x7e241c),
-    (c, x) => drawLeaf(c, x, 0x8a5a2b, 0x5c3a18),
-  ]);
-  particleSheet(scene, 'petal', 4, 4, [
-    (c, x) => drawPetal(c, x, 0xf2a6c0),
-    (c, x) => drawPetal(c, x, 0xf6f2f7),
-  ]);
-  particleSheet(scene, 'firefly', 3, 3, [(c, x) => drawFirefly(c, x)]);
 }
 
 export function glow(scene, x, y, r, color, alpha, depth = 61000) {

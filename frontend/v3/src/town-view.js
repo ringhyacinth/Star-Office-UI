@@ -22,8 +22,64 @@ export const TOWN_ART = {
 export const townTileKey = (name) => `town-tile-${name}`;
 export const townPropKey = (name) => `town-prop-${name}`;
 
-// A margin of grass around the town, so the overview never ends on a hard edge.
-const GRASS_MARGIN = 6;
+const widthOf = (r) => r.w ?? r.width;
+const heightOf = (r) => r.h ?? r.height;
+
+/**
+ * The town in world px: the tightest rectangle holding every plot, the cowork and every road
+ * (GUL-2405). No margin of its own — the camera adds GRASS_MARGIN around it.
+ */
+export function townFrame(layout) {
+  const pieces = [
+    ...layout.plots.map((p) => ({ x: p.x, y: p.y, w: p.w ?? PLOT_W, h: p.h ?? PLOT_H })),
+    layout.cowork,
+    ...layout.roads,
+  ];
+  let x = Infinity;
+  let y = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const r of pieces) {
+    x = Math.min(x, r.x);
+    y = Math.min(y, r.y);
+    right = Math.max(right, r.x + widthOf(r));
+    bottom = Math.max(bottom, r.y + heightOf(r));
+  }
+  return { x: x * TILE, y: y * TILE, w: (right - x) * TILE, h: (bottom - y) * TILE };
+}
+
+const covers = (r, wx, wy) =>
+  wx >= r.x && wx < r.x + widthOf(r) && wy >= r.y && wy < r.y + heightOf(r);
+
+/**
+ * What a click at a world point opens (GUL-2405): a resident's desk (its desk and seat tiles,
+ * no more than 3x3) when the point is in the cowork, otherwise the plot the point is inside,
+ * otherwise nothing — a road tile is not a target.
+ */
+export function townHit(layout, wx, wy) {
+  for (const desk of layout.desks ?? []) {
+    const x0 = Math.min(desk.tx, desk.seat.tx);
+    const y0 = Math.min(desk.ty, desk.seat.ty);
+    const x1 = Math.max(desk.tx, desk.seat.tx) + 1;
+    const y1 = Math.max(desk.ty, desk.seat.ty) + 1;
+    const rect = { x: x0 * TILE, y: y0 * TILE, w: (x1 - x0) * TILE, h: (y1 - y0) * TILE };
+    if (covers(rect, wx, wy)) return { index: desk.index, rect };
+  }
+  for (const plot of layout.plots) {
+    const rect = {
+      x: plot.x * TILE,
+      y: plot.y * TILE,
+      w: (plot.w ?? PLOT_W) * TILE,
+      h: (plot.h ?? PLOT_H) * TILE,
+    };
+    if (covers(rect, wx, wy)) return { index: plot.index, rect };
+  }
+  return null;
+}
+
+// A margin of grass around the town, so the overview never ends on a hard edge. The camera
+// clamps to the town frame plus this much on every side (gestures.js townOverview).
+export const GRASS_MARGIN = 6;
 const LOOK_MS = 1500; // house windows and the night shade are re-read this often
 const NIGHT_ALPHA = 0.34;
 const NIGHT_COLOR = 0x121a33;
@@ -200,6 +256,12 @@ export class Town {
     return new Phaser.Geom.Rectangle(0, 0, this.layout.width * TILE, this.layout.height * TILE);
   }
 
+  // the plots, the cowork and the roads, without the grass: what the overview frames
+  get frame() {
+    const f = townFrame(this.layout);
+    return new Phaser.Geom.Rectangle(f.x, f.y, f.w, f.h);
+  }
+
   // everything worth scrolling to: the town plus its grass margin and a roof-height of sky
   get worldBounds() {
     const b = this.bounds;
@@ -209,6 +271,12 @@ export class Town {
 
   get night() {
     return isNight(new Date());
+  }
+
+  /** The resident a click at a world point belongs to (GUL-2405): its plot or its desk. */
+  officeAt(wx, wy) {
+    const hit = townHit(this.layout, wx, wy);
+    return hit ? this.offices.get(this.agents[hit.index]) || null : null;
   }
 
   addOffice(agentId, { arrive = true } = {}) {
