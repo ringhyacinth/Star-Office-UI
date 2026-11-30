@@ -3,7 +3,7 @@
 // go back. The building growing only re-frames the view while the user is in overview.
 // Touch (SOU-299): one finger pans, two fingers pinch-zoom around their midpoint and pan.
 import { TILE } from './config.js';
-import { distance, midpoint, pinchZoom, coverZoom, overviewZoom, reservedBottom } from './gestures.js';
+import { distance, midpoint, pinchZoom, coverZoom, overviewZoom, townOverview, reservedBottom } from './gestures.js';
 
 const ZOOMS = [0.25, 0.5, 1, 1.5, 2, 2.5, 3, 4];
 const FLY_MS = 550;
@@ -126,9 +126,23 @@ export class CameraRig {
     this.zoomAt(nearestZoom(this.cam.zoom), m.x, m.y); // settle on a crisp step
   }
 
-  // never so far out that the view shows past the forest's edge
+  // never so far out that the view shows past the forest's edge — and for the town, which draws
+  // grass well past its frame, never further out than its own overview either
   minZoom() {
-    return Math.max(0.125, coverZoom(this.scale, this.building.worldBounds));
+    const cover = Math.max(0.125, coverZoom(this.scale, this.building.worldBounds));
+    return this.building.frame ? Math.min(this.fitOverviewZoom(), cover) : cover;
+  }
+
+  /** The rect the overview frames: the town's own frame (GUL-2405), else the whole building. */
+  get frameRect() {
+    return this.building.frame || this.building.bounds;
+  }
+
+  /** The overview zoom: the town fits inside its grass margin, the corridor keeps its own rule. */
+  fitOverviewZoom() {
+    if (this.building.frame) return townOverview({ view: this.viewport, frame: this.building.frame }).zoom;
+    const b = this.building.bounds;
+    return overviewZoom({ view: this.scale, building: b, world: this.building.worldBounds, fit: this.fitZoom(b) });
   }
 
   // the screen area the camera frames into: phones keep the bottom strip for the HUD
@@ -166,9 +180,7 @@ export class CameraRig {
     this.mode = 'overview';
     this.focused = null;
     this.scene.events.emit('room-focus', null);
-    const b = this.building.bounds;
-    const zoom = overviewZoom({ view: this.scale, building: b, world: this.building.worldBounds, fit: this.fitZoom(b) });
-    this.fly(b, zoom, instant);
+    this.fly(this.frameRect, this.fitOverviewZoom(), instant);
   }
 
   focus(office, instant = false) {
@@ -182,6 +194,8 @@ export class CameraRig {
   }
 
   officeAt(wx, wy) {
+    // the town answers with its own hit-test: a plot or a desk, a road is nobody's (GUL-2405)
+    if (typeof this.building.officeAt === 'function') return this.building.officeAt(wx, wy);
     for (const o of this.building.offices.values()) {
       const b = o.bounds;
       if (wx >= b.x && wx < b.right && wy >= b.y && wy < b.bottom + TILE) return o;
