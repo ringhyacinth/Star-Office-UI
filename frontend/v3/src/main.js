@@ -4,7 +4,7 @@ import { Town, TOWN_ART, townTileKey, townPropKey } from './town-view.js';
 import { FeedState } from './feed.js';
 import { CameraRig } from './camera.js';
 import { loaderProgress, loaderDone } from './loader.js';
-import { weather, Cats } from './ambience.js';
+import { weather, Cats, ensureWeatherTextures } from './ambience.js';
 import { RoomCard } from './card.js';
 import { Roster } from './roster.js';
 import { detectFace, agentsUrl, feedUrl, normalise } from './api.js';
@@ -120,9 +120,13 @@ class OfficeScene extends Phaser.Scene {
     this.events.on('room-focus', renderRoster);
     this.events.on('building-grew', renderRoster);
     this.time.addEvent({ delay: 1000, loop: true, callback: renderRoster });
+    // GUL-2405: the weather textures are built here, on the town path too, before the emitter
+    // that asks for them — no season's snow, leaves, petals or fireflies may be a missing key.
+    ensureWeatherTextures(this);
     this.weather = weather(this, this.building, SEASON);
     this.events.on('building-grew', () => {
       this.weather.destroy();
+      ensureWeatherTextures(this);
       this.weather = weather(this, this.building, SEASON);
     });
     // owner: "more agents <=> more cats in corridor": one cat per room, at least one, at most 8

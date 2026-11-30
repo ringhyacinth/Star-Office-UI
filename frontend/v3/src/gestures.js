@@ -1,4 +1,6 @@
 // Touch and framing maths (SOU-299), kept free of Phaser so the Node tests import it.
+import { TILE } from './config.js';
+import { GRASS_MARGIN } from './town-view.js';
 
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -22,6 +24,19 @@ export const isPhone = (view) => Math.min(view.width, view.height) < 600;
 
 // screen px at the bottom the HUD covers (roster strip, controls) and the overview avoids
 export const reservedBottom = (view) => (isPhone(view) ? 64 : 0);
+
+/**
+ * The town overview (GUL-2405): the zoom and world-px centre that put the whole townFrame on
+ * screen, centred — and that the camera clamp to townFrame + GRASS_MARGIN on every side leaves
+ * exactly where they are. The frame is fitted together with that margin, so the clamp never
+ * has to nudge the view, and the grass border shows instead of a hard edge.
+ */
+export function townOverview({ view, frame, margin = GRASS_MARGIN * TILE }) {
+  const w = frame.w ?? frame.width;
+  const h = frame.h ?? frame.height;
+  const zoom = Math.min(view.width / (w + margin * 2), view.height / (h + margin * 2));
+  return { zoom, x: frame.x + w / 2, y: frame.y + h / 2 };
+}
 
 /**
  * Overview zoom: fit the building, but never so far out that the forest stops covering the
