@@ -863,7 +863,7 @@ def make_mockup_v2():
             canvas.alpha_composite(im, (gx * TILE, gy * TILE - (im.height - TILE)))
     paste_prop("fountain", 7, 7)
     paste_prop("bench", 8, 9)
-    paste_prop("lamp_lit", 6, 5)
+    paste_prop("lamp_lit", 9, 3)
     paste_prop("tree_a", 10, 2)
     paste_prop("tree_b", 1, 10)
     paste_prop("bush_a", 4, 4)
