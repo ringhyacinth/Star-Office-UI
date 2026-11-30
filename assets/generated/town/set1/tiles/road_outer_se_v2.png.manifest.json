@@ -48,18 +48,18 @@
     "#7fbf6a"
   ],
   "palette_name": "office-01",
-  "created_at": "2026-11-30T04:39:06.657128+00:00",
+  "created_at": "2026-11-30T11:25:20.810888+00:00",
   "asset_key": "road_outer_se",
   "kind": "tile",
   "view": "top-down 3/4",
   "note": "",
   "derivation": "drawn from the declared palette, no FLUX pass",
   "seam": {
-    "wrap_x": 32.48,
-    "mean_inner_x": 13.16,
-    "ratio_x": 2.47,
-    "wrap_y": 30.81,
-    "mean_inner_y": 14.28,
-    "ratio_y": 2.16
+    "wrap_x": 28.83,
+    "mean_inner_x": 10.91,
+    "ratio_x": 2.64,
+    "wrap_y": 27.17,
+    "mean_inner_y": 12.4,
+    "ratio_y": 2.19
   }
 }

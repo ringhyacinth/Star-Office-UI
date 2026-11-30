@@ -200,8 +200,6 @@ def draw_road_mask(mask_fn):
                     c = road_dark
                 elif rng2.random() < 0.06:
                     c = road_stone
-                elif (x + y) % 11 == 0:
-                    c = road_dark
                 d.point((x, y), fill=c)
     # 1px shadow line where grass meets dirt (road side, away from light top-left)
     for y in range(TILE):
@@ -400,8 +398,12 @@ def draw_fence(kind):
             d.point((x, 26), fill=wooddeep)
     return img
 
+def _pw(x):
+    # pond wave: gentler, longer period for a rounder outline
+    return int(round(2.5 * math.sin(2 * math.pi * x / 64.0)))
+
 def draw_pond_edge(side):
-    # water + bank (stones) + grass, uneven edge + shadow
+    # water + bank (sand) on every edge + grass, uneven outline + shadow
     img = Image.new("RGBA", (TILE, TILE), C("moss"))
     d = ImageDraw.Draw(img)
     rng = random.Random(51)
@@ -413,33 +415,34 @@ def draw_pond_edge(side):
     water_light = C("teal_light")
     bank = C("sand")
     bank_dark = C("tan_dark")
-    grass = C("moss")
     def in_water(x, y):
         if side == "n":
-            return y < TILE // 2 + _w(x) - 2
+            return y < TILE // 2 + _pw(x) - 3
         if side == "s":
-            return y >= TILE // 2 + _w(x) + 2
+            return y >= TILE // 2 + _pw(x) + 3
         if side == "e":
-            return x < TILE // 2 + _w(y) - 2
+            return x < TILE // 2 + _pw(y) - 3
         if side == "w":
-            return x >= TILE // 2 + _w(y) + 2
+            return x >= TILE // 2 + _pw(y) + 3
         return False
     def in_bank(x, y):
         if side == "n":
-            return (TILE // 2 + _w(x) - 2) <= y < (TILE // 2 + _w(x))
+            return (TILE // 2 + _pw(x) - 3) <= y < (TILE // 2 + _pw(x))
         if side == "s":
-            return (TILE // 2 + _w(x)) <= y < (TILE // 2 + _w(x) + 2)
+            return (TILE // 2 + _pw(x)) <= y < (TILE // 2 + _pw(x) + 3)
         if side == "e":
-            return (TILE // 2 + _w(y) - 2) <= x < (TILE // 2 + _w(y))
+            return (TILE // 2 + _pw(y) - 3) <= x < (TILE // 2 + _pw(y))
         if side == "w":
-            return (TILE // 2 + _w(y)) <= x < (TILE // 2 + _w(y) + 2)
+            return (TILE // 2 + _pw(y)) <= x < (TILE // 2 + _pw(y) + 3)
         return False
     rng2 = random.Random(52)
     for y in range(TILE):
         for x in range(TILE):
             if in_water(x, y):
-                c = water if (x + y) % 5 != 0 else water_light
-                if rng2.random() < 0.08:
+                c = water
+                if rng2.random() < 0.18:
+                    c = water_light
+                if rng2.random() < 0.05:
                     c = C("ice")
                 d.point((x, y), fill=c)
             elif in_bank(x, y):
@@ -466,25 +469,26 @@ def draw_pond_corner(corner):
     bank = C("sand")
     bank_dark = C("tan_dark")
     regions_water = {
-        "nw": lambda x, y: not (x < TILE // 2 + _w(y) - 2 and y < TILE // 2 + _w(x) - 2),
-        "ne": lambda x, y: not (x >= TILE // 2 + _w(y) + 2 and y < TILE // 2 + _w(x) - 2),
-        "sw": lambda x, y: not (x < TILE // 2 + _w(y) - 2 and y >= TILE // 2 + _w(x) + 2),
-        "se": lambda x, y: not (x >= TILE // 2 + _w(y) + 2 and y >= TILE // 2 + _w(x) + 2),
+        "nw": lambda x, y: not (x < TILE // 2 + _pw(y) - 3 and y < TILE // 2 + _pw(x) - 3),
+        "ne": lambda x, y: not (x >= TILE // 2 + _pw(y) + 3 and y < TILE // 2 + _pw(x) - 3),
+        "sw": lambda x, y: not (x < TILE // 2 + _pw(y) - 3 and y >= TILE // 2 + _pw(x) + 3),
+        "se": lambda x, y: not (x >= TILE // 2 + _pw(y) + 3 and y >= TILE // 2 + _pw(x) + 3),
     }
     fw = regions_water[corner]
     rng2 = random.Random(54)
     for y in range(TILE):
         for x in range(TILE):
             if fw(x, y):
-                c = water if (x + y) % 5 != 0 else water_light
-                if rng2.random() < 0.08:
+                c = water
+                if rng2.random() < 0.18:
+                    c = water_light
+                if rng2.random() < 0.05:
                     c = C("ice")
                 d.point((x, y), fill=c)
-    # bank ring: pixels not water but within 2 of boundary
+    # bank ring
     for y in range(TILE):
         for x in range(TILE):
             if not fw(x, y):
-                # near boundary?
                 near = False
                 for dx, dy in ((1,0),(-1,0),(0,1),(0,-1)):
                     nx, ny = x+dx, y+dy
@@ -512,18 +516,11 @@ def draw_pond_water():
     for y in range(TILE):
         for x in range(TILE):
             c = C("teal")
-            if (x * 3 + y) % 7 == 0:
+            if rng.random() < 0.18:
                 c = C("teal_light")
-            if rng.random() < 0.10:
-                c = C("ice")
             if rng.random() < 0.05:
-                c = C("teal")
+                c = C("ice")
             d.point((x, y), fill=c)
-    # ripple lines
-    for i in range(0, TILE, 6):
-        for x in range(TILE):
-            y = (i + (x // 4)) % TILE
-            d.point((x, y), fill=C("teal_light"))
     return img
 
 DRAWN = {
@@ -558,8 +555,9 @@ DRAWN["pond_water"] = draw_pond_water
 def compose_prompt(asset):
     subject = asset.get("subject", asset["id"])
     return (f"{subject}, {STYLE_TOWN}, 32-pixel tiles, light from top-left, "
-            f"muted sage-green and warm ochre palette, isolated object, no base, no platform, "
-            f"no dark square, no ground plane, transparent magenta background, no text, no logos")
+            f"muted sage-green and warm ochre palette, isolated floating object, no base, no platform, "
+            f"no pedestal, no stand, no ground plane, no floor tile, no shadow, no dark square, "
+            f"transparent magenta background, no text, no logos")
 
 # --------------------------------------------------------------------------------------
 # Generate
@@ -779,7 +777,8 @@ def make_contact_sheet_v2(results):
     print(f"[sheet] contact_sheet_v2.png {sheet.size} ({len(files)} items)")
 
 def make_mockup_v2():
-    # 12x12 tile grid mockup: crossing of two roads next to plaza corner + props
+    # 12x12 tile grid mockup: 1-tile-wide roads with soft (wavy) edges, solid dirt
+    # crossing, plaza with edge/corner tiles, round pond, fence, props.
     grid_w, grid_h = 12, 12
     canvas = Image.new("RGBA", (grid_w * TILE, grid_h * TILE), C("moss"))
     grass = DRAWN["grass_a"]()
@@ -794,7 +793,7 @@ def make_mockup_v2():
                 t = Image.open(p)
         if t is not None:
             canvas.alpha_composite(t.convert("RGBA"), (gx * TILE, gy * TILE))
-    # roads: horizontal band row 5-6, vertical band col 5-6, with proper wang tiles
+    # horizontal road: 1 tile wide (rows 5-6 as edge_n/edge_s) cols 0..11
     for gx in range(grid_w):
         if gx == 0:
             paste_tile("road_edge_w", gx, 5)
@@ -803,8 +802,9 @@ def make_mockup_v2():
             paste_tile("road_edge_e", gx, 5)
             paste_tile("road_edge_e", gx, 6)
         else:
-            paste_tile("road_center", gx, 5)
-            paste_tile("road_center", gx, 6)
+            paste_tile("road_edge_n", gx, 5)
+            paste_tile("road_edge_s", gx, 6)
+    # vertical road: 1 tile wide (cols 5-6 as edge_w/edge_e) rows 0..11
     for gy in range(grid_h):
         if gy == 0:
             paste_tile("road_edge_n", 5, gy)
@@ -813,22 +813,45 @@ def make_mockup_v2():
             paste_tile("road_edge_s", 5, gy)
             paste_tile("road_edge_s", 6, gy)
         elif gy not in (5, 6):
-            paste_tile("road_center", 5, gy)
-            paste_tile("road_center", 6, gy)
-    # corners at intersections
-    paste_tile("road_inner_nw", 5, 5)
-    paste_tile("road_inner_ne", 6, 5)
-    paste_tile("road_inner_sw", 5, 6)
-    paste_tile("road_inner_se", 6, 6)
-    # plaza block bottom-right
+            paste_tile("road_edge_w", 5, gy)
+            paste_tile("road_edge_e", 6, gy)
+    # crossing: solid dirt (road_center) overrides the 2x2 intersection
+    for gx in (5, 6):
+        for gy in (5, 6):
+            paste_tile("road_center", gx, gy)
+    # inner corner (bend) demo: road turns east at row 9
+    paste_tile("road_inner_se", 6, 9)
+    # plaza block bottom-right with edge + corner tiles
     for gx in range(7, 10):
         for gy in range(7, 10):
-            paste_tile("plaza_a", gx, gy)
-    # pond top-left
-    paste_tile("pond_corner_nw", 2, 2)
-    paste_tile("pond_edge_n", 3, 2)
-    paste_tile("pond_edge_w", 2, 3)
-    paste_tile("pond_water", 3, 3)
+            if gx == 7 and gy == 7:
+                paste_tile("plaza_corner_nw", gx, gy)
+            elif gx == 9 and gy == 7:
+                paste_tile("plaza_corner_ne", gx, gy)
+            elif gx == 7 and gy == 9:
+                paste_tile("plaza_corner_sw", gx, gy)
+            elif gx == 9 and gy == 9:
+                paste_tile("plaza_corner_se", gx, gy)
+            elif gy == 7:
+                paste_tile("plaza_edge_n", gx, gy)
+            elif gy == 9:
+                paste_tile("plaza_edge_s", gx, gy)
+            elif gx == 7:
+                paste_tile("plaza_edge_w", gx, gy)
+            elif gx == 9:
+                paste_tile("plaza_edge_e", gx, gy)
+            else:
+                paste_tile("plaza_a", gx, gy)
+    # pond top-left: 3x3 round-ish with corners + edges + water center
+    paste_tile("pond_corner_nw", 1, 1)
+    paste_tile("pond_edge_n", 2, 1)
+    paste_tile("pond_corner_ne", 3, 1)
+    paste_tile("pond_edge_w", 1, 2)
+    paste_tile("pond_water", 2, 2)
+    paste_tile("pond_edge_e", 3, 2)
+    paste_tile("pond_corner_sw", 1, 3)
+    paste_tile("pond_edge_s", 2, 3)
+    paste_tile("pond_corner_se", 3, 3)
     # fence line
     for gx in range(0, 5):
         paste_tile("fence_h", gx, 9)

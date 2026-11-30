@@ -4,7 +4,7 @@
   "lora_strength": 0.0,
   "steps": 4,
   "guidance": 1.0,
-  "prompt": "a lamp post with an unlit lantern on top, top-down 3/4 view, Cozy top-down 3/4 pixel-art town, autumn daylight, warm muted palette of ochre, cream, weathered grey and deep indigo with muted sage-green grass. drawn in a TOP-DOWN 3/4 view like a Pokemon or Stardew Valley interior sprite: the camera is about 45 degrees above the object looking down and slightly forward, so the TOP surface of the object is visible and foreshortened and the FRONT face is visible directly below it as a rectangle. Vertical edges of the object stay perfectly vertical. The base of the object is an axis-aligned rectangle (screen-parallel edges), NOT a diamond and NOT a rhombus. This is NOT an isometric view and NOT a side view. Do NOT draw the floor, the tile the object stands on, or any ground plane outline for it. Crisp 1-pixel dark outlines, flat cel shading with at most two shades per material, hard-edged pixels, no antialiasing, no blur, no gradients, no dithering, no checkerboard pattern, no drop shadow, light coming from the top-left. The object sits DIRECTLY on a plain flat magenta #FF00FF background that fills the whole frame: the magenta goes right up to the object's silhouette, there is no ground patch, base, platform, pedestal, mat, plinth, rug or contact shadow under it. Absolutely no text, no letters, no numbers, no words, no signage, no label, no logo, no manufacturer badge, no brand mark, no watermark, no user interface, no frame or border. , 32-pixel tiles, light from top-left, muted sage-green and warm ochre palette, isolated object, no base, no platform, no dark square, no ground plane, transparent magenta background, no text, no logos",
+  "prompt": "a lamp post with an unlit lantern on top, top-down 3/4 view, Cozy top-down 3/4 pixel-art town, autumn daylight, warm muted palette of ochre, cream, weathered grey and deep indigo with muted sage-green grass. drawn in a TOP-DOWN 3/4 view like a Pokemon or Stardew Valley interior sprite: the camera is about 45 degrees above the object looking down and slightly forward, so the TOP surface of the object is visible and foreshortened and the FRONT face is visible directly below it as a rectangle. Vertical edges of the object stay perfectly vertical. The base of the object is an axis-aligned rectangle (screen-parallel edges), NOT a diamond and NOT a rhombus. This is NOT an isometric view and NOT a side view. Do NOT draw the floor, the tile the object stands on, or any ground plane outline for it. Crisp 1-pixel dark outlines, flat cel shading with at most two shades per material, hard-edged pixels, no antialiasing, no blur, no gradients, no dithering, no checkerboard pattern, no drop shadow, light coming from the top-left. The object sits DIRECTLY on a plain flat magenta #FF00FF background that fills the whole frame: the magenta goes right up to the object's silhouette, there is no ground patch, base, platform, pedestal, mat, plinth, rug or contact shadow under it. Absolutely no text, no letters, no numbers, no words, no signage, no label, no logo, no manufacturer badge, no brand mark, no watermark, no user interface, no frame or border. , 32-pixel tiles, light from top-left, muted sage-green and warm ochre palette, isolated floating object, no base, no platform, no pedestal, no stand, no ground plane, no floor tile, no shadow, no dark square, transparent magenta background, no text, no logos",
   "seed": 238321,
   "source_file": "lamp_unlit_v2.raw.png",
   "output_file": "props/lamp_unlit_v2.png",
@@ -48,7 +48,7 @@
     "#7fbf6a"
   ],
   "palette_name": "office-01",
-  "created_at": "2026-11-30T04:39:07.542644+00:00",
+  "created_at": "2026-11-30T11:25:21.613383+00:00",
   "asset_key": "lamp_unlit",
   "kind": "prop",
   "view": "top-down 3/4",
@@ -67,12 +67,12 @@
   ],
   "fit": {
     "content_px": [
-      73,
-      156
+      65,
+      144
     ],
     "fitted_px": [
       32,
-      68
+      71
     ],
     "canvas_px": [
       32,
@@ -82,18 +82,18 @@
       32,
       72
     ],
-    "scale": 0.4384,
+    "scale": 0.4923,
     "fitted_by": "width",
     "overhang_px": 0,
     "offset": [
       0,
-      4
+      1
     ]
   },
   "key_colour": [
-    219,
-    18,
-    164,
+    227,
+    14,
+    166,
     255
   ]
 }

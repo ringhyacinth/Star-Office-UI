@@ -48,18 +48,18 @@
     "#7fbf6a"
   ],
   "palette_name": "office-01",
-  "created_at": "2026-11-30T04:39:06.609014+00:00",
+  "created_at": "2026-11-30T11:25:20.767814+00:00",
   "asset_key": "road_edge_w",
   "kind": "tile",
   "view": "top-down 3/4",
   "note": "",
   "derivation": "drawn from the declared palette, no FLUX pass",
   "seam": {
-    "wrap_x": 33.19,
-    "mean_inner_x": 14.23,
-    "ratio_x": 2.33,
+    "wrap_x": 32.25,
+    "mean_inner_x": 12.61,
+    "ratio_x": 2.56,
     "wrap_y": 12.06,
-    "mean_inner_y": 14.09,
-    "ratio_y": 0.86
+    "mean_inner_y": 12.55,
+    "ratio_y": 0.96
   }
 }

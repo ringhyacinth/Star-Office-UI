@@ -48,18 +48,18 @@
     "#7fbf6a"
   ],
   "palette_name": "office-01",
-  "created_at": "2026-11-30T04:39:06.973857+00:00",
+  "created_at": "2026-11-30T11:25:21.059384+00:00",
   "asset_key": "pond_corner_sw",
   "kind": "tile",
   "view": "top-down 3/4",
   "note": "",
   "derivation": "drawn from the declared palette, no FLUX pass",
   "seam": {
-    "wrap_x": 32.23,
-    "mean_inner_x": 19.26,
-    "ratio_x": 1.67,
-    "wrap_y": 38.44,
-    "mean_inner_y": 19.48,
-    "ratio_y": 1.97
+    "wrap_x": 40.65,
+    "mean_inner_x": 14.03,
+    "ratio_x": 2.9,
+    "wrap_y": 33.64,
+    "mean_inner_y": 14.19,
+    "ratio_y": 2.37
   }
 }
