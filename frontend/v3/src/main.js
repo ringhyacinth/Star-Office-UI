@@ -10,6 +10,7 @@ import { Roster } from './roster.js';
 import { detectFace, agentsUrl, feedUrl, normalise } from './api.js';
 import { ROOM_TYPES, PROP_ART, SHEET_PROPS, setPersonalities, setPersonality, hasPersonality } from './rooms.js';
 import { LODGE_PROPS, lodgePropKey } from './lodge.js';
+import { HOME_KINDS } from './homelife.js';
 import { SEASONS, TREE_FILES, pickSeason } from './seasons.js';
 import { COATS, CAT_FRAME_W, CAT_FRAME_H, FIGHT_CLOUD, coatKey, coatFile, pickCoat } from './cats.js';
 
@@ -56,6 +57,9 @@ class OfficeScene extends Phaser.Scene {
         // scripts/v3/publish_town_art.py; a missing file falls back to a flat tile
         for (const [name, path] of TOWN_ART.tiles) this.load.image(townTileKey(name), path);
         for (const [name, path] of TOWN_ART.props) this.load.image(townPropKey(name), path);
+        // GUL-2338: one interior map per house kind; the town view reads these as
+        // `interior-<kind>` to fade roofs, follow the home life and play ambient loops
+        for (const kind of HOME_KINDS) this.load.tilemapTiledJSON(`interior-${kind}`, `maps/interiors/${kind}.json`);
       }
       const base = `assets/${ART_SET}`;
       this.load.image(`tiles-${ART_SET}`, `${base}/tiles.png`);

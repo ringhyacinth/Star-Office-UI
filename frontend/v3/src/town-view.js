@@ -11,6 +11,8 @@ import { townAgentsFor } from './rooms.js';
 import { townZones, isNight, houseLook } from './town-life.js';
 import { groundTileAt, TOWN_TILE_NAMES } from './town-tiles.js';
 import { townDecor, TOWN_PROP_NAMES } from './town-decor.js';
+import { interiorVariant, homeTarget, roofAlpha, loopsFor } from './interiors.js';
+import { layoutVariant } from './homelife.js';
 import { AgentCharacter } from './character.js';
 import { ensureCharacterSheet } from './placeholders.js';
 import { Helpers } from './helpers.js';
@@ -243,6 +245,7 @@ export class Town {
     this.grid = buildTownGrid(this.layout);
     this.ground = null;
     this.shell = []; // ground, fences, houses and props, cleared and redrawn on a rebuild
+    this.houses = new Map(); // plot index -> roof sprite, faded by roofAlpha()
     this.looks = []; // one window overlay per resident
     this.idleSince = new Map();
     this.shade = scene.add.rectangle(0, 0, 1, 1, NIGHT_COLOR, 1).setOrigin(0, 0).setDepth(200000);
@@ -385,6 +388,25 @@ export class Town {
     if (resident) resident.setLights(on);
   }
 
+  /** The interior map of a house kind, loaded by main.js as `interior-<kind>`. */
+  interiorFor(kind) {
+    const cache = this.scene.cache && this.scene.cache.json;
+    return cache && typeof cache.get === 'function' ? cache.get(`interior-${kind}`) || null : null;
+  }
+
+  /**
+   * GUL-2338: what the agent is doing at home right now and where in its own room — the
+   * layout variant is stable per agent, homeTarget follows homeActivity, and loopsFor names
+   * the ambient loops the room plays. Null until main.js has loaded the interior map.
+   */
+  homeAt(resident, now) {
+    const raw = this.interiorFor(resident.roomType);
+    if (!raw) return null;
+    const interior = interiorVariant(raw, layoutVariant(resident.agentId, resident.roomType));
+    const target = homeTarget(resident.agentId, resident.roomType, now, interior);
+    return { interior, target, loops: loopsFor(interior, target) };
+  }
+
   /** How a house looks from outside, re-read from the character's own state. */
   updateLook(resident, now) {
     const st = (resident.character.walking && resident.character.target) || resident.character.state || {};
@@ -393,11 +415,30 @@ export class Town {
     if (moving || st.zone !== 'rest') this.idleSince.set(resident.agentId, now);
     const idleMs = now - (this.idleSince.get(resident.agentId) ?? now);
     const look = houseLook(st, { instant: new Date(now), idleMs });
-    if (look === resident.look) return look;
+    const home = this.homeAt(resident, now);
+    const loops = home ? home.loops : [];
+    resident.home = home;
+    resident.loops = loops;
+    const changed = look !== resident.look;
     resident.look = look;
-    resident.window.setAlpha(look === 'home' ? 0.85 : look === 'asleep' ? 0.06 : 0.2);
-    resident.window.setFillStyle(look === 'home' ? 0xffd27a : 0x33507a, 1);
-    resident.character.zzz.setVisible(look === 'asleep');
+    if (look === 'home' && home && home.target.tile) {
+      // the lit window sits on the room tile the agent is using, and its colour follows the
+      // room's ambient loop (a tv flickers blue, everything else stays warm)
+      const at = home.target.tile;
+      resident.window.setPosition(
+        resident.plot.house.x * TILE + at.tx * TILE + 2,
+        resident.plot.house.y * TILE + at.ty * TILE + 2,
+      );
+      resident.window.setFillStyle(loops.includes('tv_flicker') ? 0x9fd0ff : 0xffd27a, 1);
+    } else if (changed) {
+      const spot = windowSpot(resident.plot, 'right');
+      resident.window.setPosition(spot.x, spot.y);
+      resident.window.setFillStyle(0x33507a, 1);
+    }
+    if (changed) {
+      resident.window.setAlpha(look === 'home' ? 0.85 : look === 'asleep' ? 0.06 : 0.2);
+      resident.character.zzz.setVisible(look === 'asleep');
+    }
     return look;
   }
 
@@ -411,6 +452,21 @@ export class Town {
     const night = this.night;
     this.shade.setPosition(b.x, b.y).setSize(b.width, b.height);
     this.shade.setAlpha(night ? NIGHT_ALPHA : 0);
+    this.updateRoofs();
+  }
+
+  /**
+   * GUL-2338: the roof is solid from outside and gone while the room is focused or the
+   * camera is at the interior zoom (INTERIOR_ZOOM in interiors.js), so the room shows through.
+   */
+  updateRoofs() {
+    if (!this.houses || !this.houses.size) return;
+    const cam = this.scene.cameras && this.scene.cameras.main;
+    const rig = this.scene.rig;
+    const focused = !!(rig && rig.mode === 'focus' && rig.focused);
+    const zoom = cam ? cam.zoom : 1;
+    const alpha = roofAlpha({ focused, zoom });
+    for (const roof of this.houses.values()) roof.setAlpha(alpha);
   }
 
   // ---- painting ----------------------------------------------------------------------
@@ -418,6 +474,7 @@ export class Town {
   clear() {
     for (const obj of this.shell) obj.destroy();
     this.shell = [];
+    this.houses.clear();
     for (const key of [this.ground, 'town-edge']) {
       if (key && this.scene.textures.exists(key)) this.scene.textures.remove(key);
     }
@@ -477,7 +534,9 @@ export class Town {
         .setOrigin(0, 0)
         .setDepth((plot.y + plot.h) * TILE);
       this.shell.push(img);
+      this.houses.set(plot.index, img);
     }
+    this.updateRoofs();
   }
 
   // the lantern-lit plank fence around every lot, with its gate on the plot's door
