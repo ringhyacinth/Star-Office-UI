@@ -12,7 +12,7 @@ import { townZones, isNight, houseLook } from './town-life.js';
 import { groundTileAt, TOWN_TILE_NAMES } from './town-tiles.js';
 import { townDecor, TOWN_PROP_NAMES } from './town-decor.js';
 import {
-  VARIANTS, interiorVariant, houseGrid, houseAlphas, homeTarget, loopsFor, tiledData,
+  VARIANTS, interiorVariant, houseGrid, houseAlphas, homeTarget, loopsFor, tiledData, isFloorProp,
 } from './interiors.js';
 import { layoutVariant } from './homelife.js';
 import { AgentCharacter } from './character.js';
@@ -310,6 +310,18 @@ function houseTexture(scene, kind) {
   return key;
 }
 
+/**
+ * Depth bands inside a room, relative to the bottom edge of its plot. The floor goes in the
+ * first band, then the things that lie flat on it (rugs and the light falling through the
+ * window), then anything that stands up (drawn at its own y + 1), then the character. The
+ * lit window used to sit above the plot, on top of the agent standing in it: a flat
+ * semi-transparent box where the body should be.
+ */
+const ROOM_FLOOR_BAND = 400;
+const ROOM_RUG_BAND = 390;
+const ROOM_LIGHT_BAND = 380;
+const houseDepthOf = (plot) => (plot.y + plot.h) * TILE;
+
 /** Where a resident's window light sits on its house, in world px. */
 const windowSpot = (plot, side) => {
   const w = (PLOT_W - 2) * TILE;
@@ -340,7 +352,10 @@ export class Town {
     this.idleSince = new Map();
     this.shade = scene.add.rectangle(0, 0, 1, 1, NIGHT_COLOR, 1).setOrigin(0, 0).setDepth(200000);
     this.draw();
-    scene.events.on('update', () => this.updateShade());
+    scene.events.on('update', () => {
+      this.updateShade();
+      this.updateLabels();
+    });
     scene.time.addEvent({ delay: LOOK_MS, loop: true, callback: () => this.updateLooks() });
     this.updateShade();
   }
@@ -484,13 +499,15 @@ export class Town {
     // the window light: warm when the agent is home, dark and Zzz-able when it is asleep
     const spot = windowSpot(plot, 'right');
     resident.window = scene.add.rectangle(spot.x, spot.y, spot.w, spot.h, 0xffd27a, 1).setOrigin(0, 0)
-      .setDepth(plot.y * TILE + PLOT_H * TILE + 1).setAlpha(0);
-    resident.nameplate = scene.add.text(plot.door.tx * TILE + TILE / 2, plot.door.ty * TILE + TILE + 2, agentId, {
+      .setDepth(houseDepthOf(plot) - ROOM_LIGHT_BAND).setAlpha(0);
+    // the label rides the character (updateLabels), it is not pinned to the door tile
+    resident.nameplate = scene.add.text(0, 0, agentId, {
       fontFamily: 'monospace', fontSize: '10px', color: COLORS.label,
       stroke: COLORS.labelShadow, strokeThickness: 3,
     }).setOrigin(0.5, 0).setDepth(100000);
     resident.look = 'away';
     this.looks.push(resident);
+    this.placeLabel(resident);
     this.idleSince.set(agentId, Date.now());
     this.updateLook(resident, Date.now());
     this.syncLoops(resident);
@@ -564,6 +581,18 @@ export class Town {
       resident.character.zzz.setVisible(look === 'asleep');
     }
     return look;
+  }
+
+  /** Keep one resident's name label under its feet, wherever it stands. */
+  placeLabel(resident) {
+    const sprite = resident.character && resident.character.sprite;
+    if (!sprite || !resident.nameplate) return;
+    resident.nameplate.setPosition(Math.round(sprite.x), Math.round(sprite.y) + 2);
+  }
+
+  /** Every label follows its character: they move every frame, the labels follow every frame. */
+  updateLabels() {
+    for (const resident of this.offices.values()) this.placeLabel(resident);
   }
 
   updateLooks() {
@@ -695,10 +724,10 @@ export class Town {
       const interior = this.layoutInterior(agentId, plot.kind);
       if (!interior) continue;
       const variant = layoutVariant(agentId, plot.kind, VARIANTS);
-      const houseDepth = (plot.y + plot.h) * TILE;
+      const houseDepth = houseDepthOf(plot);
       const room = roomTexture(scene, plot.kind, variant, interior);
       const floor = scene.add.image(plot.house.x * TILE, plot.house.y * TILE, room)
-        .setOrigin(0, 0).setDepth(houseDepth - 400);
+        .setOrigin(0, 0).setDepth(houseDepth - ROOM_FLOOR_BAND);
       this.shell.push(floor);
       for (const prop of objectsOf(interior, 'furniture')) {
         const key = `interior-prop-${prop.name}`;
@@ -707,8 +736,11 @@ export class Town {
         const ty = Number(prop.ty);
         if (!Number.isInteger(tx) || !Number.isInteger(ty)) continue;
         const y = (plot.house.y + ty + objectSize(prop, 'h')) * TILE;
+        // a rug lies on the floor: it goes in the floor band, under the character and under
+        // everything that stands up, so it never sorts against them
+        const depth = isFloorProp(prop.name) ? houseDepth - ROOM_RUG_BAND : y + 1;
         const img = scene.add.image((plot.house.x + tx) * TILE, y, key)
-          .setOrigin(0, 1).setDepth(y + 1);
+          .setOrigin(0, 1).setDepth(depth);
         this.shell.push(img);
       }
     }

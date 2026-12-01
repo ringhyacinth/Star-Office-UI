@@ -3,10 +3,14 @@
 // everything else outside is grass with a few flowers. Pure: no Phaser, no I/O.
 import { buildTownGrid } from './town.js';
 
+// The fence pieces are here too: drawFences() asks for the same town-tile-<name> keys, and a
+// name the loader never asked for falls back to a flat placeholder on screen (GUL-2540: that
+// was the flat grey and green ring around every open house).
 /** Every set-1 ground tile this module can return, for the loader and the publish check. */
 export const TOWN_TILE_NAMES = [
   'grass_a', 'grass_b', 'grass_c', 'flowers_grass_a', 'flowers_grass_b', 'dirt',
   'plaza_a', 'plaza_b',
+  'fence_h', 'fence_v', 'fence_post', 'fence_gate',
   'road_center',
   'road_edge_n', 'road_edge_s', 'road_edge_e', 'road_edge_w',
   'road_outer_nw', 'road_outer_ne', 'road_outer_sw', 'road_outer_se',

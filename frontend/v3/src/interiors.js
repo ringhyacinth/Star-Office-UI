@@ -6,7 +6,8 @@
 //   SHARED_PROPS        the props every home holds (every map names all of them)
 //   HOBBY_PROPS         { [kind]: [prop, ...] } — the own props of each kind
 //   INTERIOR_ZOOM       2 — the integer zoom an interior is drawn at
-//   interiorVariant(x, v) 0 = x, 1 = mirrored in x, 2 = 1 with the rug rotated
+//   interiorVariant(x, v) 0 = x, 1 = mirrored in x, 2 = 1 with the rug recoloured
+//   isFloorProp(name)  true for rugs: they lie flat on the floor, under everything else
 //   interiorGrid(interior) walkability over a map, same shape as buildTownGrid
 //   entryTile(side)     the clear tile just inside the south/north/east/west door
 //   homeTarget(...)     homeActivity(...) plus the tile of its spot in an interior
@@ -47,7 +48,17 @@ export const HOBBY_PROPS = {
   cottage: ['knitting_chair'],
 };
 
-const RUG_NEXT = { rug_blue: 'rug_green', rug_green: 'rug_red', rug_red: 'rug_blue' };
+// GUL-2540: the green rug art reads as a patch of grass at any zoom, so it is never used:
+// variant 2 recolours the blue rug red, the red one blue, and the unused green one red.
+const RUG_NEXT = { rug_blue: 'rug_red', rug_red: 'rug_blue', rug_green: 'rug_red' };
+
+/**
+ * Whether a prop lies flat on the floor (a rug) instead of standing on it. A floor prop is
+ * drawn under every other prop and under the character, so it never sorts against them.
+ */
+export function isFloorProp(name) {
+  return /^rug_/.test(String(name ?? ''));
+}
 
 // The clear tile in front of each compass door: the first room tile behind the door. The
 // maps keep these open in every variant because the room is mirrored but the doors are not.
@@ -79,7 +90,7 @@ const propHeight = (object) => (Number.isInteger(object.h) && object.h > 0 ? obj
  * One layout variant of an interior map:
  *   0 — the map itself (the same object, not a copy);
  *   1 — mirrored in x: furniture tx -> MAP_W - tx - w, spots tx -> MAP_W - 1 - tx;
- *   2 — variant 1 with the rug rotated blue -> green -> red -> blue.
+ *   2 — variant 1 with the rug recoloured (blue -> red, see RUG_NEXT).
  * Pure and repeatable: the same (map, variant) always gives a deep-equal answer.
  */
 export function interiorVariant(interior, variant = 0) {
@@ -120,7 +131,7 @@ export function interiorGrid(interior) {
   if (height > 0) blocked[0].fill(true); // the north wall
   for (const object of objectsNamed(interior, 'furniture')) {
     const name = nameOf(object);
-    if (/^rug_/.test(name)) continue;
+    if (isFloorProp(name)) continue;
     const tx = Number(object.tx);
     const ty = Number(object.ty);
     if (!Number.isInteger(tx) || !Number.isInteger(ty)) continue;

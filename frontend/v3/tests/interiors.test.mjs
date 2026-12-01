@@ -10,7 +10,10 @@
  *   interiorVariant(x, v)  parsed interior `x` at variant 0..2:
  *                            0 = x itself (deep-equal),
  *                            1 = mirrored in x (furniture tx -> 10 - tx - w, spots tx -> 9 - tx),
- *                            2 = variant 1 with the rug rotated blue -> green -> red -> blue
+ *                            2 = variant 1 with the rug recoloured blue -> red (GUL-2540:
+ *                                rug_green is never used in any variant)
+ *   isFloorProp(name)      true for the rugs (they lie flat under the character), false for
+ *                          the props that stand on the floor and sort against it
  *   interiorGrid(interior) { width, height, blocked } — same shape as buildTownGrid
  *   entryTile(side)        the tile just inside the door on 'south'|'north'|'east'|'west'
  *   homeTarget(name, kind, instant, interior)
@@ -62,8 +65,9 @@ const MAP_W = 10;
 const MAP_H = 8;
 const VARIANTS = [0, 1, 2];
 const SIDES = ['south', 'north', 'east', 'west'];
-const RUGS = ['rug_blue', 'rug_green', 'rug_red'];
-const RUG_NEXT = { rug_blue: 'rug_green', rug_green: 'rug_red', rug_red: 'rug_blue' };
+// GUL-2540: the rugs are blue or red now; the green rug reads as a patch of grass.
+const RUG_NAMES = ['rug_blue', 'rug_red'];
+const RUG_V2 = { rug_blue: 'rug_red' };
 const LOOP_FRAMES = ['steam_pot', 'tv_flicker', 'paint_dots', 'cauldron_bubbles', 'monitor_glow', 'cat_basket_loop'];
 const LOOP_FRAME_NAME = new RegExp(`^(${LOOP_FRAMES.join('|')})_\\d+$`);
 const PROP_LOOP = [
@@ -626,11 +630,11 @@ test('AC-4: variant 0 is the map, 1 mirrors, 2 rotates the rug, and both repeat'
       assert.equal(got.tx, MAP_W - 1 - spot.tx, `${ctx} variant 1: spot '${spot.name}' tx=${got.tx}, expected ${MAP_W - 1} - ${spot.tx}`);
     }
 
-    // variant 2 is variant 1 with the rug rotated blue -> green -> red -> blue
+    // variant 2 is variant 1 with the rug recoloured blue -> red
     const v2 = layoutOf(mod.interiorVariant(raw, 2), pub.props, `${ctx} variant 2`);
     const expectedV2 = {
       furniture: v1.furniture
-        .map((item) => (RUG_NEXT[item.name] ? { ...item, name: RUG_NEXT[item.name] } : item))
+        .map((item) => (RUG_V2[item.name] ? { ...item, name: RUG_V2[item.name] } : item))
         .sort((a, b) => a.name.localeCompare(b.name) || a.tx - b.tx || a.ty - b.ty),
       spots: [...v1.spots].sort((a, b) => a.name.localeCompare(b.name) || a.tx - b.tx || a.ty - b.ty),
     };
@@ -638,7 +642,7 @@ test('AC-4: variant 0 is the map, 1 mirrors, 2 rotates the rug, and both repeat'
       furniture: [...v2.furniture].sort((a, b) => a.name.localeCompare(b.name) || a.tx - b.tx || a.ty - b.ty),
       spots: [...v2.spots].sort((a, b) => a.name.localeCompare(b.name) || a.tx - b.tx || a.ty - b.ty),
     };
-    assert.deepEqual(gotV2, expectedV2, `${ctx} variant 2 must be variant 1 with the rug rotated blue->green->red->blue`);
+    assert.deepEqual(gotV2, expectedV2, `${ctx} variant 2 must be variant 1 with the rug recoloured blue->red`);
 
     for (const variant of VARIANTS) {
       assert.deepEqual(
@@ -1057,4 +1061,119 @@ test('ROOMS AC-4: houseAlphas hides the focused roof, or every roof at the inter
   const townView = sourceOf('town-view.js');
   assert.ok(townView.includes('houseAlphas'), 'town-view.js does not call houseAlphas(...): every roof still gets the same alpha');
   assert.ok(townView.includes('homeTarget'), 'town-view.js no longer calls homeTarget(...)');
+});
+
+// ---------------------------------------------------------------------------
+// LOOK — GUL-2540: fix the open-house look.
+//
+// The room was drawn as a dollhouse in GUL-2531, but on screen the character's body
+// disappeared, the name label did not follow, the room had no side walls, and the rug read
+// as a patch of grass. These two tests pin the parts of that fix that are pure data:
+//
+//   LOOK AC-1  interiorVariant(x, 0|1|2) never holds rug_green for any of the 11 kinds, and
+//              variant 2 recolours the blue rug to red.
+//   LOOK AC-2  interiors.js exports isFloorProp(name): true for rug_blue / rug_red /
+//              rug_green, false for the props that stand on the floor (table_2chairs, tv,
+//              bed, cat_basket); town-view.js calls it so a rug is drawn flat, under the
+//              character, instead of sorting against it.
+//
+// The browser half of the look (AC-3) is scripts/v3/interior_look_check.py, which needs a
+// headed Chromium; CI has no display, so scripts/check.sh cannot run it either.
+// ---------------------------------------------------------------------------
+
+/** The one rug a variant holds; every room holds exactly one. */
+function rugOf(interior, ctx) {
+  const rugs = objectsOf(interior, 'furniture', ctx).map(nameOf).filter((name) => /^rug_/.test(name));
+  assert.equal(rugs.length, 1, `${ctx}: holds ${rugs.length} rugs (${rugs.join(', ') || 'none'}), expected exactly one`);
+  return rugs[0];
+}
+
+test('LOOK AC-1: no variant ever holds rug_green and variant 2 turns the blue rug red', async () => {
+  const mod = await loadInteriors();
+
+  let blueRugs = 0;
+  for (const kind of HOME_KINDS) {
+    const raw = loadMap(kind);
+    const base = `frontend/v3/maps/interiors/${kind}.json`;
+    const byVariant = new Map();
+
+    for (const variant of VARIANTS) {
+      const ctx = `${base} variant ${variant}`;
+      const interior = mod.interiorVariant(raw, variant);
+      assert.ok(interior && typeof interior === 'object', `${ctx}: interiorVariant returned ${JSON.stringify(interior)}`);
+
+      const names = objectsOf(interior, 'furniture', ctx).map(nameOf);
+      assert.ok(
+        !names.includes('rug_green'),
+        `${ctx}: holds rug_green; the green rug is never used (rugs are ${RUG_NAMES.join(' / ')})`,
+      );
+
+      const rug = rugOf(interior, ctx);
+      assert.ok(
+        RUG_NAMES.includes(rug),
+        `${ctx}: the rug is ${rug}, expected one of ${RUG_NAMES.join(', ')} — rug_green is never used`,
+      );
+      byVariant.set(variant, rug);
+    }
+
+    // variant 0 and 1 only mirror, they never recolour the rug
+    assert.equal(byVariant.get(1), byVariant.get(0), `${base} variant 1: the rug changed to ${byVariant.get(1)}, mirroring must keep ${byVariant.get(0)}`);
+
+    if (byVariant.get(0) === 'rug_blue') {
+      blueRugs++;
+      assert.equal(
+        byVariant.get(2),
+        'rug_red',
+        `${base} variant 2: the rug is ${byVariant.get(2)}, expected rug_red — variant 2 turns rug_blue into rug_red`,
+      );
+    }
+  }
+
+  assert.equal(blueRugs, HOME_KINDS.length, `${blueRugs} of the ${HOME_KINDS.length} kinds hold a rug_blue map, so the rotation is not covered for every kind`);
+});
+
+const FLOOR_PROPS = ['rug_blue', 'rug_red', 'rug_green'];
+const STANDING_PROPS = ['table_2chairs', 'tv', 'bed', 'cat_basket'];
+
+test('LOOK AC-2: isFloorProp is true for the rugs, false for standing props, and town-view.js calls it', async () => {
+  const mod = await loadInteriors();
+  assert.equal(typeof mod.isFloorProp, 'function', 'interiors.js does not export isFloorProp(name)');
+  assert.match(
+    readFileSync(new URL('../src/interiors.js', import.meta.url), 'utf8'),
+    /export\s+function\s+isFloorProp\b/,
+    'interiors.js must declare `export function isFloorProp(...)`, so the factory check and town-view.js see the same helper',
+  );
+
+  for (const name of FLOOR_PROPS) {
+    assert.equal(mod.isFloorProp(name), true, `isFloorProp('${name}') must be true: a rug lies flat on the floor`);
+  }
+  for (const name of STANDING_PROPS) {
+    assert.equal(
+      mod.isFloorProp(name),
+      false,
+      `isFloorProp('${name}') must be false: it stands on the floor and must still sort against the character`,
+    );
+  }
+
+  // every prop a room actually holds answers yes/no, and the answer agrees with the name
+  for (const kind of HOME_KINDS) {
+    const ctx = `frontend/v3/maps/interiors/${kind}.json`;
+    for (const name of objectsOf(loadMap(kind), 'furniture', ctx).map(nameOf)) {
+      const floor = mod.isFloorProp(name);
+      assert.equal(typeof floor, 'boolean', `isFloorProp('${name}') returned ${JSON.stringify(floor)}, expected true or false`);
+      assert.equal(
+        floor,
+        /^rug_/.test(name),
+        `isFloorProp('${name}') is ${floor} for a prop that ${/^rug_/.test(name) ? 'lies flat on the floor' : 'stands on the floor'}`,
+      );
+    }
+  }
+
+  const townView = sourceOf('town-view.js');
+  assert.ok(townView.includes('isFloorProp'), 'town-view.js neither imports nor calls isFloorProp(...)');
+  assert.match(
+    townView,
+    /isFloorProp\s*\(/,
+    'town-view.js mentions isFloorProp but never calls it: a rug is still drawn as a standing prop, on top of the character',
+  );
 });
