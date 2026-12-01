@@ -40,7 +40,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { HOME_KINDS, activitiesFor, homeActivity, layoutVariant } from '../src/homelife.js';
-import { townPath } from '../src/town.js';
+import { townPath, layoutTown, buildTownGrid, PLOT_W, PLOT_H } from '../src/town.js';
 
 // ---------------------------------------------------------------------------
 // Where everything is
@@ -777,4 +777,284 @@ test('AC-6: roofAlpha fades the roof, INTERIOR_ZOOM is 2 and loopsFor is data-dr
       );
     }
   }
+});
+
+// ---------------------------------------------------------------------------
+// ROOMS — GUL-2531: the interiors are wired into the town view.
+//
+// These four tests are the red stage of "draw the house interiors and walk the agent
+// home". They are named `ROOMS AC-n:` so the factory selects them with
+// --test-name-pattern="^ROOMS AC-n:". Unlike the AC-1..AC-6 block above (GUL-2338,
+// already green) they describe what is still missing:
+//
+//   ROOMS AC-1  tiledData(entry) reads a Phaser 4 tilemap cache entry ({format, data}),
+//               a bare Tiled map or nothing; town-view.js reads cache.tilemap.
+//   ROOMS AC-2  interiorArt(index.json) -> [[key, path], ...] for every published file,
+//               `interior-tile-<name>` / `interior-prop-<name>`, clean paths under
+//               frontend/v3/ that exist on disk; main.js calls it in preload().
+//   ROOMS AC-3  houseGrid(townGrid, plot, interior) opens the room on the town grid —
+//               the input grid stays untouched, the entry tile is open and townPath()
+//               reaches every spot activitiesFor(kind) uses from all four doors; every
+//               furniture w is ceil(published PNG width / 32).
+//   ROOMS AC-4  houseAlphas({ count, focusedIndex, zoom }) hides only the focused roof,
+//               or every roof at the interior zoom; town-view.js calls it.
+//
+// The module that owns a helper is not pinned by the AC except for houseGrid (which the
+// AC puts in interiors.js), so tiledData / interiorArt / houseAlphas are looked up in
+// interiors.js first and town-view.js second.
+// ---------------------------------------------------------------------------
+
+const MODULE_CANDIDATES = ['../src/interiors.js', '../src/town-view.js'];
+
+/** The first exported function called `name` in interiors.js or town-view.js, else null. */
+async function findExport(name) {
+  for (const spec of MODULE_CANDIDATES) {
+    let mod = null;
+    try {
+      mod = await import(spec);
+    } catch {
+      continue;
+    }
+    if (mod && typeof mod[name] === 'function') return mod[name];
+  }
+  return null;
+}
+
+function sourceOf(name) {
+  return readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8');
+}
+
+/** Pixel width from a PNG's IHDR; no decoder, no dependency. */
+function pngWidth(path) {
+  const buf = readFileSync(path);
+  assert.ok(
+    buf.length >= 24 && buf.toString('latin1', 1, 4) === 'PNG',
+    `${rel(path)} is not a PNG`,
+  );
+  return buf.readUInt32BE(16);
+}
+
+/** The plot with its door forced to one compass side, per town.js doorFor(). */
+function plotWithDoor(plot, side) {
+  const { x, y } = plot;
+  const door =
+    side === 'south'
+      ? { tx: x + (PLOT_W >> 1), ty: y + PLOT_H - 1, dx: 0, dy: 1 }
+      : side === 'north'
+        ? { tx: x + (PLOT_W >> 1), ty: y, dx: 0, dy: -1 }
+        : side === 'west'
+          ? { tx: x, ty: y + (PLOT_H >> 1), dx: -1, dy: 0 }
+          : { tx: x + PLOT_W - 1, ty: y + (PLOT_H >> 1), dx: 1, dy: 0 };
+  return { ...plot, door };
+}
+
+const INDEX_PATH = join(dirOf(V3), 'assets/town/interior/index.json');
+
+test('ROOMS AC-1: tiledData reads the tilemap cache entry and town-view.js reads cache.tilemap', async () => {
+  const tiledData = await findExport('tiledData');
+  assert.equal(
+    typeof tiledData,
+    'function',
+    'no tiledData(...) is exported by frontend/v3/src/interiors.js or frontend/v3/src/town-view.js',
+  );
+
+  const map = loadMap('cottage');
+  assert.equal(tiledData(map), map, 'tiledData(bareTiledMap) must return the map itself, not a copy or null');
+  assert.equal(
+    tiledData({ format: 'TILED_JSON', data: map }),
+    map,
+    'tiledData({format, data}) must return entry.data (the Phaser 4 cache.tilemap entry shape)',
+  );
+  assert.equal(tiledData(null), null, 'tiledData(null) must be null');
+  assert.equal(tiledData({}), null, 'tiledData({}) must be null (an empty object is not a Tiled map)');
+  assert.equal(tiledData(undefined), null, 'tiledData(undefined) must be null');
+
+  const townView = sourceOf('town-view.js');
+  assert.ok(
+    townView.includes('cache.tilemap'),
+    'town-view.js does not read this.scene.cache.tilemap: the interior maps are loaded with load.tilemapTiledJSON, not the json cache',
+  );
+  assert.ok(
+    !townView.includes('cache.json'),
+    'town-view.js still reads the json cache; the interior maps live in cache.tilemap now',
+  );
+});
+
+test('ROOMS AC-2: interiorArt lists every published interior file under frontend/v3/', async () => {
+  const interiorArt = await findExport('interiorArt');
+  assert.equal(
+    typeof interiorArt,
+    'function',
+    'no interiorArt(...) is exported by frontend/v3/src/interiors.js or frontend/v3/src/town-view.js',
+  );
+
+  const index = readJson(INDEX_PATH, 'frontend/v3/assets/town/interior/index.json');
+  const expected = Array.isArray(index.files) ? index.files : null;
+  assert.ok(expected, 'frontend/v3/assets/town/interior/index.json has no files array');
+  assert.ok(expected.length >= 73, `index.json lists ${expected.length} files, expected at least the 73 published today`);
+
+  // The index object is the natural argument; the index path is accepted too.
+  let pairs = null;
+  let threw = null;
+  try {
+    pairs = interiorArt(index);
+  } catch (err) {
+    threw = err;
+  }
+  if (!Array.isArray(pairs) || pairs.length === 0) {
+    try {
+      pairs = interiorArt(INDEX_PATH);
+    } catch (err) {
+      threw = threw || err;
+    }
+  }
+  assert.ok(
+    Array.isArray(pairs),
+    `interiorArt(index.json) returned ${JSON.stringify(pairs)}${threw ? ` after throwing: ${threw.message}` : ''}, expected [[key, path], ...]`,
+  );
+
+  const seen = new Map();
+  for (const pair of pairs) {
+    assert.ok(Array.isArray(pair) && pair.length >= 2, `interiorArt returned ${JSON.stringify(pair)}, expected a [key, path] pair`);
+    const [key, path] = pair;
+    assert.equal(typeof key, 'string', `interiorArt returned the key ${JSON.stringify(key)}`);
+    assert.equal(typeof path, 'string', `${key}: interiorArt returned the path ${JSON.stringify(path)}`);
+    assert.match(key, /^interior-(tile|prop)-[a-z0-9_]+$/, `${key}: keys must be interior-tile-<name> or interior-prop-<name>`);
+    assert.ok(!path.includes('//'), `${key}: ${path} contains '//' (index.json's file fields do)`);
+    const stripped = path.replace(/^\/+/, '').replace(/^frontend\/v3\//, '');
+    const abs = join(dirOf(V3), stripped);
+    assert.ok(existsSync(abs), `${key}: ${path} does not exist under frontend/v3/ (${rel(abs)})`);
+    assert.ok(!seen.has(key), `interiorArt lists ${key} twice`);
+    seen.set(key, path);
+  }
+  assert.equal(pairs.length, expected.length, `interiorArt lists ${pairs.length} files, index.json lists ${expected.length}`);
+
+  for (const entry of expected) {
+    const name = entryName(entry);
+    const key = `interior-${isTileEntry(entry) ? 'tile' : 'prop'}-${name}`;
+    assert.ok(seen.has(key), `interiorArt does not list ${key} (${name} is in index.json)`);
+  }
+
+  const main = sourceOf('main.js');
+  assert.ok(main.includes('interiorArt'), 'main.js does not call interiorArt(index.json), so no interior art is loaded in preload()');
+});
+
+test('ROOMS AC-3: houseGrid opens the room and every home spot is reachable from every door', async () => {
+  const mod = await loadInteriors();
+  assert.equal(typeof mod.houseGrid, 'function', 'interiors.js does not export houseGrid');
+  const pub = published();
+
+  for (const kind of HOME_KINDS) {
+    const layout = layoutTown([{ name: 'acme', room: kind }]);
+    const plot = layout.plots[0];
+    assert.equal(plot.kind, kind, `layoutTown put an agent whose room is ${kind} in a ${plot.kind} house`);
+    const grid = buildTownGrid(layout);
+    const townBefore = JSON.stringify(grid.blocked);
+    const raw = loadMap(kind);
+    const ctx = `frontend/v3/maps/interiors/${kind}.json`;
+    const spotNames = [...new Set(activitiesFor(kind).map((activity) => activity.spot))];
+
+    for (const item of furnitureOf(raw, pub.props, ctx)) {
+      const file = pub.props.get(item.name);
+      assert.ok(file && existsSync(file), `${ctx}: furniture '${item.name}' is not published under frontend/v3/assets/town/interior/props/`);
+      const tiles = Math.ceil(pngWidth(file) / TILE);
+      assert.equal(
+        item.w,
+        tiles,
+        `${ctx}: furniture '${item.name}' is ${item.w} tiles wide, its published PNG is ${pngWidth(file)} px = ${tiles} tiles`,
+      );
+    }
+
+    for (const variant of VARIANTS) {
+      const interior = mod.interiorVariant(raw, variant);
+      const spots = byName(spotsOf(interior, `${ctx} variant ${variant}`));
+      for (const side of ['south', 'north', 'east', 'west']) {
+        const p = plotWithDoor(plot, side);
+        const at = `${ctx} variant ${variant}, ${side} door`;
+        const out = mod.houseGrid(grid, p, interior);
+        assert.ok(
+          out && typeof out === 'object' && Array.isArray(out.blocked),
+          `${at}: houseGrid(townGrid, plot, interior) returned ${JSON.stringify(out)}, expected { width, height, blocked }`,
+        );
+        assert.equal(out.width, grid.width, `${at}: houseGrid changed the grid width`);
+        assert.equal(out.height, grid.height, `${at}: houseGrid changed the grid height`);
+        assert.equal(
+          JSON.stringify(grid.blocked),
+          townBefore,
+          `${at}: houseGrid changed the town grid it was given (it must return a new grid)`,
+        );
+
+        const abs = (tile) => [p.house.x + Number(tile.tx), p.house.y + Number(tile.ty)];
+        const entry = abs(mod.entryTile(side));
+        assert.equal(
+          out.blocked[entry[1]][entry[0]],
+          false,
+          `${at}: the interior entry tile (${entry[0]},${entry[1]}) is still blocked`,
+        );
+        const toEntry = townPath(out, [p.door.tx, p.door.ty], entry);
+        assert.ok(
+          toEntry && toEntry.length > 0,
+          `${at}: no path from the ${side} door (${p.door.tx},${p.door.ty}) to the entry tile (${entry[0]},${entry[1]})`,
+        );
+
+        for (const name of spotNames) {
+          const spot = spots.get(name);
+          assert.ok(spot, `${at}: no '${name}' spot, but activitiesFor('${kind}') uses it`);
+          const [gx, gy] = abs(spot);
+          assert.equal(out.blocked[gy][gx], false, `${at}: the '${name}' spot (${gx},${gy}) is blocked in houseGrid`);
+          const path = townPath(out, [p.door.tx, p.door.ty], [gx, gy]);
+          assert.ok(
+            path && path.length > 0,
+            `${at}: no path from the ${side} door (${p.door.tx},${p.door.ty}) to the '${name}' spot (${gx},${gy})`,
+          );
+        }
+      }
+    }
+  }
+});
+
+test('ROOMS AC-4: houseAlphas hides the focused roof, or every roof at the interior zoom', async () => {
+  const houseAlphas = await findExport('houseAlphas');
+  assert.equal(
+    typeof houseAlphas,
+    'function',
+    'no houseAlphas(...) is exported by frontend/v3/src/interiors.js or frontend/v3/src/town-view.js',
+  );
+
+  const alpha = (q, why) => {
+    const got = houseAlphas(q);
+    assert.ok(Array.isArray(got), `houseAlphas(${JSON.stringify(q)}) returned ${JSON.stringify(got)}, expected an array of alphas`);
+    return got;
+  };
+
+  assert.deepEqual(
+    alpha({ count: 4, focusedIndex: 2, zoom: 1 }),
+    [1, 1, 0, 1],
+    'houseAlphas({count:4, focusedIndex:2, zoom:1}) must hide only the focused house',
+  );
+  assert.deepEqual(
+    alpha({ count: 4, focusedIndex: null, zoom: 1.5 }),
+    [1, 1, 1, 1],
+    'houseAlphas({count:4, focusedIndex:null, zoom:1.5}) must leave every roof solid from outside',
+  );
+  assert.deepEqual(
+    alpha({ count: 4, focusedIndex: 2, zoom: 2 }),
+    [0, 0, 0, 0],
+    'houseAlphas({count:4, focusedIndex:2, zoom:2}) must hide every roof at the interior zoom',
+  );
+  assert.deepEqual(
+    alpha({ count: 4, focusedIndex: 2, zoom: 4 }),
+    [0, 0, 0, 0],
+    'houseAlphas({count:4, focusedIndex:2, zoom:4}) must hide every roof at 4x zoom',
+  );
+  assert.deepEqual(
+    alpha({ count: 3, focusedIndex: 0, zoom: 1 }),
+    [0, 1, 1],
+    'houseAlphas({count:3, focusedIndex:0, zoom:1}) must hide the first house only',
+  );
+  assert.deepEqual(alpha({ count: 0, focusedIndex: null, zoom: 1 }), [], 'houseAlphas({count:0}) must be []');
+
+  const townView = sourceOf('town-view.js');
+  assert.ok(townView.includes('houseAlphas'), 'town-view.js does not call houseAlphas(...): every roof still gets the same alpha');
+  assert.ok(townView.includes('homeTarget'), 'town-view.js no longer calls homeTarget(...)');
 });

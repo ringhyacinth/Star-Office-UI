@@ -11,7 +11,9 @@ import { townAgentsFor } from './rooms.js';
 import { townZones, isNight, houseLook } from './town-life.js';
 import { groundTileAt, TOWN_TILE_NAMES } from './town-tiles.js';
 import { townDecor, TOWN_PROP_NAMES } from './town-decor.js';
-import { interiorVariant, homeTarget, roofAlpha, loopsFor } from './interiors.js';
+import {
+  VARIANTS, interiorVariant, houseGrid, houseAlphas, homeTarget, loopsFor, tiledData,
+} from './interiors.js';
 import { layoutVariant } from './homelife.js';
 import { AgentCharacter } from './character.js';
 import { ensureCharacterSheet } from './placeholders.js';
@@ -104,6 +106,94 @@ const HOUSE_STYLE = {
 };
 
 const AGENT_COLORS = [0x4f7cc9, 0xc94f6d, 0x4fc98a, 0xc9a24f, 0x8a4fc9, 0x4fbfc9];
+
+// The furniture object each ambient loop sits on. A loop is drawn over the prop it belongs
+// to, so a bubbling cauldron and a flickering television stay where the room put them.
+const LOOP_PROP = {
+  steam_pot: 'stove',
+  tv_flicker: 'tv',
+  paint_dots: 'easel',
+  cauldron_bubbles: 'cauldron',
+  monitor_glow: 'monitors',
+  cat_basket_loop: 'cat_basket',
+};
+
+const layerNamed = (map, name) => {
+  const layers = Array.isArray(map && map.layers) ? map.layers : [];
+  return layers.find((layer) => layer && layer.name === name) || null;
+};
+
+const objectsOf = (map, name) => {
+  const layer = layerNamed(map, name);
+  return layer && Array.isArray(layer.objects) ? layer.objects : [];
+};
+
+const objectSize = (object, axis) => {
+  const n = Number(object[axis]);
+  return Number.isInteger(n) && n > 0 ? n : 1;
+};
+
+const basename = (path) => String(path || '').split('/').pop().replace(/\.png$/, '');
+
+/** The art key of a Tiled gid in an image-collection tileset, or null. */
+function tileKeyFor(map, gid) {
+  if (!Number.isInteger(gid) || gid <= 0) return null;
+  for (const set of map.tilesets || []) {
+    if (gid < set.firstgid) continue;
+    const index = gid - set.firstgid;
+    const tile = Array.isArray(set.tiles) ? set.tiles[index] : null;
+    const name = basename(tile && tile.image ? tile.image : set.image);
+    if (name) return `interior-tile-${name}`;
+  }
+  return null;
+}
+
+/** A room tile (inside the interior map) as the absolute town tile it sits on. */
+function homeTile(plot, tile) {
+  const house = (plot && plot.house) || {};
+  const x = Number.isInteger(house.x) ? house.x : 0;
+  const y = Number.isInteger(house.y) ? house.y : 0;
+  return { tx: x + tile.tx, ty: y + tile.ty };
+}
+
+/**
+ * The floor and back wall of one interior, drawn once into a canvas texture under
+ * `town-room-<kind>-<variant>`. Each interior map's tileset is an image collection, which
+ * Phaser cannot lay down as a tile layer, so the tiles are blitted here instead.
+ */
+function roomTexture(scene, kind, variant, map) {
+  const key = `town-room-${kind}-${variant}`;
+  if (scene.textures.exists(key)) return key;
+  const w = map.width * TILE;
+  const h = map.height * TILE;
+  const tex = scene.textures.createCanvas(key, w, h);
+  const c = tex.context;
+  c.imageSmoothingEnabled = false;
+  c.fillStyle = '#1b1f2b';
+  c.fillRect(0, 0, w, h);
+  for (const name of ['floor', 'walls']) {
+    const layer = layerNamed(map, name);
+    if (!layer || !Array.isArray(layer.data)) continue;
+    for (let i = 0; i < layer.data.length; i++) {
+      const art = tileKeyFor(map, layer.data[i]);
+      const tx = i % map.width;
+      const ty = Math.floor(i / map.width);
+      if (art && scene.textures.exists(art)) {
+        const src = scene.textures.get(art).getSourceImage();
+        c.drawImage(src, 0, 0, src.width, src.height, tx * TILE, ty * TILE, TILE, TILE);
+      }
+    }
+  }
+  tex.refresh();
+  return key;
+}
+
+/** The floor/wall layer a room has already loaded, or null. */
+function interiorForKind(scene, kind) {
+  const cache = scene.cache && scene.cache.tilemap;
+  const entry = cache && typeof cache.get === 'function' ? cache.get(`interior-${kind}`) : null;
+  return tiledData(entry);
+}
 
 // FNV-1a over a tile name: the placeholder colour of an art file that is not there yet.
 const hashName = (s) => {
@@ -305,18 +395,39 @@ export class Town {
     const scene = this.scene;
     const plot = this.layout.plots[index];
     const layout = this.layout;
-    const grid = this.grid;
+    const self = this;
+
+    // A resident walks on the town grid with its own room opened up: houseGrid() leaves the
+    // roads and every other house as they are, and makes this room's floor and door walkable.
+    const roomGrid = (nextLayout, townGrid) => {
+      const nextPlot = nextLayout.plots[index];
+      const interior = self.layoutInterior(agentId, nextPlot.kind);
+      return interior ? houseGrid(townGrid, nextPlot, interior) : townGrid;
+    };
+    const roomZones = (nextLayout) => {
+      const zones = townZones(nextLayout, index);
+      const interior = self.layoutInterior(agentId, nextLayout.plots[index].kind);
+      if (interior) {
+        const target = homeTarget(agentId, nextLayout.plots[index].kind, Date.now(), interior);
+        // homeTarget answers in room tiles; a zone is an absolute town tile
+        if (target.tile) zones.rest = homeTile(nextLayout.plots[index], target.tile);
+      }
+      return zones;
+    };
+
+    const homeGrid = roomGrid(layout, this.grid);
     const nav = {
       scene,
-      zones: townZones(layout, index),
+      zones: roomZones(layout),
+      grid: homeGrid,
       tileToWorld: (tx, ty) => ({ x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }),
-      path: (from, to) => townPath(grid, from, to),
+      path: (from, to) => townPath(nav.grid, from, to),
       // helpers.js walks its bots in room-local tiles; the town's zones are already absolute
       ox: 0,
       oy: 0,
       originX: 0,
       widthTiles: layout.width,
-      blocked: grid.blocked,
+      blocked: homeGrid.blocked,
     };
     nav.nav = nav;
     const resident = {
@@ -331,10 +442,10 @@ export class Town {
       oy: 0,
       originX: 0,
       widthTiles: layout.width,
-      blocked: grid.blocked,
+      blocked: homeGrid.blocked,
       tide: { tx: plot.door.tx, ty: plot.door.ty },
       get heightTiles() {
-        return this.layout ? this.layout.height : grid.height;
+        return this.layout ? this.layout.height : homeGrid.height;
       },
       lightsOn: true,
       layout,
@@ -350,12 +461,14 @@ export class Town {
       },
       rebind(nextLayout, nextGrid) {
         this.layout = nextLayout;
-        this.zones = townZones(nextLayout, index) || this.zones;
+        this.grid = roomGrid(nextLayout, nextGrid);
+        this.zones = roomZones(nextLayout) || this.zones;
+        nav.grid = this.grid;
         nav.zones = this.zones;
-        this.blocked = nextGrid.blocked;
-        nav.blocked = nextGrid.blocked;
-        this.layout = nextLayout;
+        this.blocked = this.grid.blocked;
+        nav.blocked = this.grid.blocked;
       },
+      loopSprites: new Map(),
     };
     resident.tileToWorld = nav.tileToWorld;
     resident.bounds = new Phaser.Geom.Rectangle(
@@ -380,6 +493,7 @@ export class Town {
     this.looks.push(resident);
     this.idleSince.set(agentId, Date.now());
     this.updateLook(resident, Date.now());
+    this.syncLoops(resident);
     return resident;
   }
 
@@ -390,8 +504,13 @@ export class Town {
 
   /** The interior map of a house kind, loaded by main.js as `interior-<kind>`. */
   interiorFor(kind) {
-    const cache = this.scene.cache && this.scene.cache.json;
-    return cache && typeof cache.get === 'function' ? cache.get(`interior-${kind}`) || null : null;
+    return interiorForKind(this.scene, kind);
+  }
+
+  /** This agent's stable layout of a house kind, or null until the map is loaded. */
+  layoutInterior(agentId, kind) {
+    const raw = this.interiorFor(kind);
+    return raw ? interiorVariant(raw, layoutVariant(agentId, kind, VARIANTS)) : null;
   }
 
   /**
@@ -400,9 +519,8 @@ export class Town {
    * the ambient loops the room plays. Null until main.js has loaded the interior map.
    */
   homeAt(resident, now) {
-    const raw = this.interiorFor(resident.roomType);
-    if (!raw) return null;
-    const interior = interiorVariant(raw, layoutVariant(resident.agentId, resident.roomType));
+    const interior = this.layoutInterior(resident.agentId, resident.roomType);
+    if (!interior) return null;
     const target = homeTarget(resident.agentId, resident.roomType, now, interior);
     return { interior, target, loops: loopsFor(interior, target) };
   }
@@ -419,6 +537,12 @@ export class Town {
     const loops = home ? home.loops : [];
     resident.home = home;
     resident.loops = loops;
+    if (home && home.target.tile) {
+      // the rest zone is the tile homeActivity() picked, inside the room rather than the door,
+      // in absolute town tiles like every other zone
+      resident.zones.rest = homeTile(resident.plot, home.target.tile);
+      resident.nav.zones = resident.zones;
+    }
     const changed = look !== resident.look;
     resident.look = look;
     if (look === 'home' && home && home.target.tile) {
@@ -444,7 +568,64 @@ export class Town {
 
   updateLooks() {
     const now = Date.now();
-    for (const resident of this.looks) this.updateLook(resident, now);
+    for (const resident of this.looks) {
+      this.updateLook(resident, now);
+      this.syncLoops(resident);
+    }
+  }
+
+  /**
+   * Draw one sprite per ambient loop the resident's current room plays, over the prop the
+   * loop belongs to. The loop frames are separate published images, so the sprite swaps its
+   * texture on a timer rather than using a spritesheet animation.
+   */
+  syncLoops(resident) {
+    if (!resident || !resident.plot) return;
+    const want = new Set(Array.isArray(resident.loops) ? resident.loops : []);
+    const sprites = resident.loopSprites || (resident.loopSprites = new Map());
+    for (const [name, sprite] of sprites) {
+      if (want.has(name)) continue;
+      if (sprite.loopTimer) sprite.loopTimer.remove(false);
+      sprite.destroy();
+      sprites.delete(name);
+    }
+    const interior = resident.home && resident.home.interior;
+    if (!interior) return;
+    const scene = this.scene;
+    const plot = resident.plot;
+    for (const name of want) {
+      if (sprites.has(name)) continue;
+      const prop = objectsOf(interior, 'furniture').find((o) => o.name === LOOP_PROP[name]);
+      if (!prop) continue;
+      const frames = [0, 1, 2]
+        .map((i) => `interior-prop-${name}_${i}`)
+        .filter((key) => scene.textures.exists(key));
+      if (!frames.length) continue;
+      const tx = Number(prop.tx);
+      const ty = Number(prop.ty);
+      const w = objectSize(prop, 'w');
+      const h = objectSize(prop, 'h');
+      if (!Number.isInteger(tx) || !Number.isInteger(ty)) continue;
+      const x = (plot.house.x + tx) * TILE;
+      const y = (plot.house.y + ty + h) * TILE;
+      const sprite = scene.add.image(x, y, frames[0]).setOrigin(0, 1)
+        .setDepth((plot.house.y + ty + h) * TILE + 1);
+      if (frames.length > 1) {
+        let frame = 0;
+        sprite.loopTimer = scene.time.addEvent({
+          delay: 260,
+          loop: true,
+          callback: () => {
+            frame = (frame + 1) % frames.length;
+            sprite.setTexture(frames[frame]);
+          },
+        });
+      }
+      this.shell.push(sprite);
+      sprites.set(name, sprite);
+      // the loop is a sprite, not part of the room texture: the prop stays under it
+      if (w < 1 || h < 1) sprite.setVisible(false);
+    }
   }
 
   updateShade() {
@@ -463,18 +644,28 @@ export class Town {
     if (!this.houses || !this.houses.size) return;
     const cam = this.scene.cameras && this.scene.cameras.main;
     const rig = this.scene.rig;
-    const focused = !!(rig && rig.mode === 'focus' && rig.focused);
+    const focused = rig && rig.mode === 'focus' && rig.focused ? rig.focused : null;
     const zoom = cam ? cam.zoom : 1;
-    const alpha = roofAlpha({ focused, zoom });
-    for (const roof of this.houses.values()) roof.setAlpha(alpha);
+    const alphas = houseAlphas({
+      count: this.houses.size,
+      focusedIndex: focused && focused.plot ? focused.plot.index : null,
+      zoom,
+    });
+    for (const [index, roof] of this.houses) roof.setAlpha(alphas[index] ?? 1);
   }
 
   // ---- painting ----------------------------------------------------------------------
 
   clear() {
-    for (const obj of this.shell) obj.destroy();
+    for (const obj of this.shell) {
+      if (obj.loopTimer) obj.loopTimer.remove(false);
+      obj.destroy();
+    }
     this.shell = [];
     this.houses.clear();
+    for (const resident of this.offices.values()) {
+      if (resident.loopSprites) resident.loopSprites.clear();
+    }
     for (const key of [this.ground, 'town-edge']) {
       if (key && this.scene.textures.exists(key)) this.scene.textures.remove(key);
     }
@@ -487,8 +678,40 @@ export class Town {
     this.drawGround();
     this.drawCowork();
     this.drawDecor();
+    this.drawRooms();
     this.drawHouses();
     this.drawFences();
+    for (const resident of this.offices.values()) this.syncLoops(resident);
+  }
+
+  /**
+   * The room behind every house: its floor and back wall under the roof sprite, then each
+   * furniture prop anchored at the bottom of its footprint so the character sorts against it.
+   */
+  drawRooms() {
+    const scene = this.scene;
+    for (const plot of this.layout.plots) {
+      const agentId = this.agents[plot.index];
+      const interior = this.layoutInterior(agentId, plot.kind);
+      if (!interior) continue;
+      const variant = layoutVariant(agentId, plot.kind, VARIANTS);
+      const houseDepth = (plot.y + plot.h) * TILE;
+      const room = roomTexture(scene, plot.kind, variant, interior);
+      const floor = scene.add.image(plot.house.x * TILE, plot.house.y * TILE, room)
+        .setOrigin(0, 0).setDepth(houseDepth - 400);
+      this.shell.push(floor);
+      for (const prop of objectsOf(interior, 'furniture')) {
+        const key = `interior-prop-${prop.name}`;
+        if (!scene.textures.exists(key)) continue;
+        const tx = Number(prop.tx);
+        const ty = Number(prop.ty);
+        if (!Number.isInteger(tx) || !Number.isInteger(ty)) continue;
+        const y = (plot.house.y + ty + objectSize(prop, 'h')) * TILE;
+        const img = scene.add.image((plot.house.x + tx) * TILE, y, key)
+          .setOrigin(0, 1).setDepth(y + 1);
+        this.shell.push(img);
+      }
+    }
   }
 
   drawGround() {

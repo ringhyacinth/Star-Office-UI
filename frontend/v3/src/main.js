@@ -11,6 +11,8 @@ import { detectFace, agentsUrl, feedUrl, normalise } from './api.js';
 import { ROOM_TYPES, PROP_ART, SHEET_PROPS, setPersonalities, setPersonality, hasPersonality } from './rooms.js';
 import { LODGE_PROPS, lodgePropKey } from './lodge.js';
 import { HOME_KINDS } from './homelife.js';
+import { interiorArt } from './interiors.js';
+import interiorIndex from '../assets/town/interior/index.json' with { type: 'json' };
 import { SEASONS, TREE_FILES, pickSeason } from './seasons.js';
 import { COATS, CAT_FRAME_W, CAT_FRAME_H, FIGHT_CLOUD, coatKey, coatFile, pickCoat } from './cats.js';
 
@@ -60,6 +62,9 @@ class OfficeScene extends Phaser.Scene {
         // GUL-2338: one interior map per house kind; the town view reads these as
         // `interior-<kind>` to fade roofs, follow the home life and play ambient loops
         for (const kind of HOME_KINDS) this.load.tilemapTiledJSON(`interior-${kind}`, `maps/interiors/${kind}.json`);
+        // GUL-2531: the room itself — floors, walls, every furniture prop and the three
+        // frames of each ambient loop, all under `interior-tile-<name>` / `interior-prop-<name>`
+        for (const [key, path] of interiorArt(interiorIndex)) this.load.image(key, path);
       }
       const base = `assets/${ART_SET}`;
       this.load.image(`tiles-${ART_SET}`, `${base}/tiles.png`);

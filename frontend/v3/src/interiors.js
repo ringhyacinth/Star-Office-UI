@@ -19,6 +19,7 @@ export const MAP_W = 10;
 export const MAP_H = 8;
 export const TILE_PX = 32;
 export const INTERIOR_ZOOM = 2;
+export const VARIANTS = 3;
 
 export const SHARED_PROPS = [
   'bed',
@@ -48,13 +49,13 @@ export const HOBBY_PROPS = {
 
 const RUG_NEXT = { rug_blue: 'rug_green', rug_green: 'rug_red', rug_red: 'rug_blue' };
 
-// The clear tile in front of each compass door. The furniture lines the north and south
-// walls, so these stay open in every variant: the room is mirrored but the doors are not.
-const ENTRIES = {
-  south: { tx: 5, ty: 6 },
-  north: { tx: 5, ty: 2 },
-  east: { tx: 8, ty: 4 },
-  west: { tx: 1, ty: 4 },
+// The clear tile in front of each compass door: the first room tile behind the door. The
+// maps keep these open in every variant because the room is mirrored but the doors are not.
+export const ENTRIES = {
+  south: { tx: 5, ty: 7 },
+  north: { tx: 5, ty: 1 },
+  east: { tx: 9, ty: 4 },
+  west: { tx: 0, ty: 4 },
 };
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -132,6 +133,100 @@ export function interiorGrid(interior) {
     }
   }
   return { width, height, blocked };
+}
+
+/**
+ * The map behind a Phaser tilemap cache entry ({ format, data }) or a bare Tiled map.
+ * Anything else (null, undefined, {}) is not a map and gives null.
+ */
+export function tiledData(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  if (entry.data && typeof entry.data === 'object') return entry.data;
+  if (Array.isArray(entry.layers)) return entry;
+  return null;
+}
+
+const normalisePath = (path) => String(path ?? '').replace(/^\/+/, '').replace(/\/{2,}/g, '/');
+
+const entryName = (entry) => {
+  if (typeof entry.name === 'string' && entry.name) return entry.name.replace(/\.png$/, '');
+  const file = String(entry.file ?? '').split('/').pop() || '';
+  return file.replace(/\.png$/, '');
+};
+
+const isTileEntry = (entry) => {
+  const folder = String(entry.folder ?? '');
+  const file = String(entry.file ?? '');
+  if (folder === 'tiles' || file.includes('/tiles/')) return true;
+  if (folder === 'props' || file.includes('/props/')) return false;
+  return /^(floor|wall)_/.test(entryName(entry));
+};
+
+/**
+ * Every published interior file as [key, path] pairs, from the parsed
+ * assets/town/interior/index.json: interior-tile-<name> / interior-prop-<name>, the path
+ * relative to frontend/v3/ and with the index's doubled slashes normalised away.
+ */
+export function interiorArt(index) {
+  const list = Array.isArray(index) ? index : Array.isArray(index && index.files) ? index.files : [];
+  const out = [];
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue;
+    const name = entryName(entry);
+    if (!name) continue;
+    const tile = isTileEntry(entry);
+    const fallback = `${tile ? 'tiles' : 'props'}/${name}.png`;
+    out.push([`interior-${tile ? 'tile' : 'prop'}-${name}`, normalisePath(entry.file ?? fallback)]);
+  }
+  return out;
+}
+
+/**
+ * A copy of the town grid with one plot's house rect replaced by the walkability of its
+ * interior (offset by house.x, house.y). The town grid itself is never changed. A north
+ * door also opens the wall cell it steps through, (5,0), so the agent can come in.
+ */
+export function houseGrid(grid, plot, interior) {
+  const width = Number.isInteger(grid && grid.width) ? grid.width : 0;
+  const height = Number.isInteger(grid && grid.height) ? grid.height : 0;
+  const blocked = Array.from({ length: height }, (_, y) =>
+    Array.from({ length: width }, (_, x) => Boolean(grid.blocked && grid.blocked[y] && grid.blocked[y][x])),
+  );
+  const house = (plot && plot.house) || {};
+  const hx = Number.isInteger(house.x) ? house.x : 0;
+  const hy = Number.isInteger(house.y) ? house.y : 0;
+  const ig = interiorGrid(interior);
+  for (let y = 0; y < ig.height; y++) {
+    for (let x = 0; x < ig.width; x++) {
+      const wx = hx + x;
+      const wy = hy + y;
+      if (wx < 0 || wy < 0 || wx >= width || wy >= height) continue;
+      blocked[wy][wx] = Boolean(ig.blocked[y][x]);
+    }
+  }
+  const door = (plot && plot.door) || {};
+  // The caller may ask about any compass door, not just the plot's own one, so make the
+  // door tile itself walkable as well as the room behind it.
+  if (Number.isInteger(door.tx) && Number.isInteger(door.ty) && door.tx >= 0 && door.ty >= 0 && door.tx < width && door.ty < height) {
+    blocked[door.ty][door.tx] = false;
+  }
+  if (door.dy < 0) {
+    // north door: the wall cell just inside it is the doorway
+    const wx = hx + (MAP_W >> 1);
+    const wy = hy;
+    if (wx >= 0 && wy >= 0 && wx < width && wy < height) blocked[wy][wx] = false;
+  }
+  return { width, height, blocked };
+}
+
+/**
+ * The roof opacity per plot: only the focused plot opens at normal zoom; at the interior
+ * zoom every roof opens, so the whole town is a dollhouse.
+ */
+export function houseAlphas({ count = 0, focusedIndex = null, zoom = 1 } = {}) {
+  const n = Number.isInteger(count) && count > 0 ? count : 0;
+  const hidden = zoom >= INTERIOR_ZOOM;
+  return Array.from({ length: n }, (_, i) => (hidden || i === focusedIndex ? 0 : 1));
 }
 
 /** The clear tile just inside one of the room's four doors; the doors never mirror. */
