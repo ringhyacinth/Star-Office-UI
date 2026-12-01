@@ -1,0 +1,99 @@
+{
+  "model": "black-forest-labs/FLUX.2-klein-4B",
+  "lora": "not used (collapses to black in diffusers - ADR-060)",
+  "lora_strength": 0.0,
+  "steps": 4,
+  "guidance": 1.0,
+  "prompt": "a boxy work van, top-down 3/4 view, Cozy top-down 3/4 pixel-art town, autumn daylight, warm muted palette of ochre, cream, weathered grey and deep indigo with muted sage-green grass. drawn in a TOP-DOWN 3/4 view like a Pokemon or Stardew Valley interior sprite: the camera is about 45 degrees above the object looking down and slightly forward, so the TOP surface of the object is visible and foreshortened and the FRONT face is visible directly below it as a rectangle. Vertical edges of the object stay perfectly vertical. The base of the object is an axis-aligned rectangle (screen-parallel edges), NOT a diamond and NOT a rhombus. This is NOT an isometric view and NOT a side view. Do NOT draw the floor, the tile the object stands on, or any ground plane outline for it. Crisp 1-pixel dark outlines, flat cel shading with at most two shades per material, hard-edged pixels, no antialiasing, no blur, no gradients, no dithering, no checkerboard pattern, no drop shadow, light coming from the top-left. The object sits DIRECTLY on a plain flat magenta #FF00FF background that fills the whole frame: the magenta goes right up to the object's silhouette, there is no ground patch, base, platform, pedestal, mat, plinth, rug or contact shadow under it. Absolutely no text, no letters, no numbers, no words, no signage, no label, no logo, no manufacturer badge, no brand mark, no watermark, no user interface, no frame or border. , light from top-left, muted sage-green and warm ochre palette, no text, no logos",
+  "seed": 250163,
+  "source_file": "van.raw.png",
+  "output_file": "props/van.png",
+  "output_dims": [
+    64,
+    61
+  ],
+  "palette_colors": 32,
+  "palette": [
+    "#14161f",
+    "#1f232e",
+    "#2a2f3e",
+    "#3a4152",
+    "#505a70",
+    "#6b7590",
+    "#9aa4bb",
+    "#c3cad9",
+    "#f4ead2",
+    "#e2d3b4",
+    "#d8c8a0",
+    "#eadcb8",
+    "#c1a46b",
+    "#a8894f",
+    "#ac9968",
+    "#b07a48",
+    "#8a5a34",
+    "#6e4a2c",
+    "#52341f",
+    "#ffea99",
+    "#e8a33d",
+    "#b5651d",
+    "#e0a35c",
+    "#c8a070",
+    "#b08a5a",
+    "#a3be8c",
+    "#6f8a5e",
+    "#3d6b73",
+    "#4f8790",
+    "#88c0d0",
+    "#44618a",
+    "#7fbf6a"
+  ],
+  "palette_name": "office-01",
+  "created_at": "2026-12-01T04:43:07.169524+00:00",
+  "asset_key": "van",
+  "kind": "prop",
+  "view": "top-down 3/4",
+  "note": "yard prop (workshop)",
+  "footprint_tiles": [
+    2,
+    1
+  ],
+  "footprint_px": [
+    64,
+    32
+  ],
+  "texture_px": [
+    64,
+    61
+  ],
+  "fit": {
+    "content_px": [
+      136,
+      130
+    ],
+    "fitted_px": [
+      64,
+      61
+    ],
+    "canvas_px": [
+      64,
+      61
+    ],
+    "declared_px": [
+      64,
+      44
+    ],
+    "scale": 0.4706,
+    "fitted_by": "width",
+    "overhang_px": 17,
+    "offset": [
+      0,
+      0
+    ]
+  },
+  "key_colour": [
+    223,
+    19,
+    117,
+    255
+  ]
+}
