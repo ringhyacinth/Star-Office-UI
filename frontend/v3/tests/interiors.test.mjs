@@ -1177,3 +1177,45 @@ test('LOOK AC-2: isFloorProp is true for the rugs, false for standing props, and
     'town-view.js mentions isFloorProp but never calls it: a rug is still drawn as a standing prop, on top of the character',
   );
 });
+
+// ---------------------------------------------------------------------------
+// CLOSED AC-1 — the window light fades with the house, the room shows below 1
+// ---------------------------------------------------------------------------
+
+test('CLOSED AC-1: windowAlpha follows the house and roomVisible opens below alpha 1', async () => {
+  const mod = await loadInteriors();
+
+  assert.equal(
+    typeof mod.windowAlpha,
+    'function',
+    'interiors.js does not export windowAlpha(look, houseAlpha): the window light cannot fade with its house',
+  );
+  assert.equal(
+    typeof mod.roomVisible,
+    'function',
+    'interiors.js does not export roomVisible(houseAlpha): a closed house cannot hide its room',
+  );
+
+  // A closed house (alpha 1) keeps its own window light: home is warm, asleep dark, away dim.
+  const lit = { home: 0.85, asleep: 0.06, away: 0.2 };
+  for (const [look, alpha] of Object.entries(lit)) {
+    assert.equal(
+      mod.windowAlpha(look, 1),
+      alpha,
+      `windowAlpha('${look}', 1) must be ${alpha}: the closed house keeps its window light`,
+    );
+    assert.equal(
+      mod.windowAlpha(look, 0),
+      0,
+      `windowAlpha('${look}', 0) must be 0: an open house has no window light inside its room`,
+    );
+  }
+
+  assert.equal(mod.roomVisible(0), true, 'roomVisible(0) must be true: a fully open house shows its room');
+  assert.equal(
+    mod.roomVisible(0.5),
+    true,
+    'roomVisible(0.5) must be true: a half-faded roof already shows the room behind it',
+  );
+  assert.equal(mod.roomVisible(1), false, 'roomVisible(1) must be false: a closed house hides its room');
+});

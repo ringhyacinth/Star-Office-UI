@@ -272,6 +272,27 @@ export function roofAlpha({ focused = false, zoom = 1 } = {}) {
 }
 
 /**
+ * The alpha of a resident's window light (GUL-2562). The light is a sign on the house front,
+ * so it belongs to the house: while the house is open (alpha 0) there is no front wall to
+ * glow on and it is gone. A closed house keeps it — warm when the agent is home, nearly out
+ * while it sleeps, dim for any other look.
+ */
+export function windowAlpha(look, houseAlpha) {
+  if (!(Number(houseAlpha) > 0)) return 0;
+  if (look === 'home') return 0.85;
+  if (look === 'asleep') return 0.06;
+  return 0.2;
+}
+
+/**
+ * Whether a plot's room may be drawn: the room shows through only while its house is open.
+ * A closed house (alpha 1) hides it behind the house picture, gable gaps and all.
+ */
+export function roomVisible(houseAlpha) {
+  return !(Number(houseAlpha) >= 1);
+}
+
+/**
  * The ambient loops a room plays for an activity: the activity's own loop (steam while
  * cooking, flicker while watching tv, paint while painting) and one loop per ambient prop
  * the interior actually holds. The loop frames are published as <loop>_0..2.png.
