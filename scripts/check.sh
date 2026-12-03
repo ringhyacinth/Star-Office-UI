@@ -28,6 +28,9 @@ step container-contract python3 scripts/validate_dockerfile.py
 step entrypoint-syntax sh -n entrypoint.sh
 step uv-sync uv sync --frozen --quiet
 step backend-tests uv run pytest backend/tests -q
+# the Lodge town sprite generator (GUL-2601): prompts-as-data, post-process, camera
+# guard, backends. No network and no key: every backend is faked in the suite.
+step art-generator-tests uv run pytest scripts/art/tests -q
 # the shell expands the glob: older Node versions do not glob in `node --test`
 step renderer-tests sh -c 'node --test frontend/v3/tests/*.test.mjs'
 step reporter-tests sh -c 'cd reporter/openchamber-star-office-reporter && uv run --project ../.. npm test'
