@@ -1,161 +1,114 @@
 # Star Office UI fork (SOU) — agent instructions
 
-`AGENTS.md` is a symlink to this file. Every agent working here reads the same text: if it
-is wrong for one of you, fix it here, never in a copy.
+`AGENTS.md` is a symlink to this file. Every agent working here reads the same text. Only
+the owner edits it: it is a never-path (`.github/never-paths.json`) and the factory guard
+refuses it to stage agents, so a work order spec never lists it in `allowedPaths`.
 
 ## What we are building
 
-An **agent-agnostic, anime pixel-art dashboard** that shows what the owner's AI agents
-(Hermes, OpenChamber, OpenCode, Pi, Claude Code, …) are doing right now. Agents `POST`
-events to the backend; a Phaser scene turns them into little characters walking around
-their offices, sitting at desks, waiting for coffee, building things in the garage.
+**The Lodge**: a pixel-art town that shows what the owner's AI agents are doing right now.
+Agents `POST` events to the backend; a Phaser 4 scene turns them into little characters who
+live in their own houses and walk to a shared cowork building to work.
 
-It is a **fun project**, not a product. Optimise for "does it look and feel alive on
-screen", not for ceremony.
+It is a fun project, not a product. Judge every change by one question: does the screen
+look more alive and more like the target picture?
 
-### The picture we are aiming at
+### The target picture
 
-- **Top-down 3/4 view** (Pokémon / JRPG style), square tiles, characters with
-  4-direction walk cycles. No isometric — that route (SOU-122) is closed.
-- **Every agent gets its own office.** When a new agent joins, a new office module is
-  appended to the building, laid out so the whole thing grows in a visually pleasing way
-  (a neighbourhood or office floor that expands, not a stack of identical boxes).
-- **Each office reflects its agent**: its room type and character tint are the agent's
-  **room personality**, registered with its token in the database (`backend/tokens.py`,
-  `docs/public-lodge.md`). The repo holds no agent names: unregistered agents get the
-  factory room.
-- **Activity is visible**: tool calls move the character to a zone (desk = editing,
-  rack = shell/ops, garage = long builds and deploys, bookshelf = reading/search,
-  coffee = waiting, couch = idle) with a speech bubble saying what it is doing.
+- **Target:** Matejko's concept `ov-v2` (Paperclip GUL-2314, attachment
+  `lodge-overview-v2`), as reinterpreted by the current plan on GUL-2572. A visual change is
+  done when a screenshot of the real page in Chromium, next to `ov-v2`, moves toward it.
+- **Two things must be visible:** the inside of each agent's house (cut-away or fading
+  roof) and the agents working at desks in the shared cowork.
+- **Camera:** isometric and top-down 3/4 are both allowed (owner, 2026-12-03); visibility of
+  the interiors and the cowork matters more than the angle. One projection per town: every
+  house, prop and tile in a scene shares it. Older docs that call isometric "closed"
+  (`docs/v3-art-contract.md`, SOU-122) are superseded by this line.
+- **One house per agent.** Its kind is the agent's registered room (`backend/tokens.py`,
+  `docs/public-lodge.md`; the 11 kinds are `HOUSE_KINDS` in `frontend/v3/src/town.js`).
+  The repo holds no agent names: an unregistered agent gets a `cottage`.
+- **Activity is visible:** tool calls move the character between home and cowork, with a
+  speech bubble saying what it is doing; idle agents live their home life
+  (`frontend/v3/src/homelife.js`).
 
-### Where it runs
+## How work flows
 
-- Public, read-only: https://lodge.voitech.dev. Every agent posts to the private ingest
-  (LAN/Netbird) with its own token. Both run on the homelab k3s from `homelab-2nd`
-  `apps/star-office`.
-- **Releasing is tagging**: tag `vX.Y.Z` on master, then the tag CI publishes the image
-  and Flux image automation deploys it by itself. Announce a release only once the tag CI
-  is green.
-- Cluster and gitops changes go to Andrzej through the H2 board (skill `andrzej`); this
-  repo never pushes to `homelab-2nd`.
+The Paperclip board, company "Gulasz101 Homelab", prefix `GUL`, project **Star Office UI**
+(`https://paperclip.voitech.dev`), is the record. It and this repo are public: no secrets,
+tokens or keys in an issue, comment, commit or file.
+
+- **Every code change is a factory work order** (homelab-2nd `agents/factory/CONTRACT.md`,
+  `ENGINE.md`): a top-level issue in the Star Office UI project with a `spec` document, a
+  spec-gate card the owner accepts, then the engine runs librarian, red, green, review,
+  verify and gate, and opens the PR from a `gul-<n>-<slug>` branch.
+- **Claude Code** (the Paperclip PM) plans, writes specs, reviews each PR in a real browser
+  against `ov-v2`, merges SOU PRs and tags releases (GUL-2312).
+- **The owner** merges any PR touching a never-path (`.github/never-paths.json`,
+  `.github/CODEOWNERS`) and edits this file.
+- **Andrzej** runs paid art batches and anything on the cluster or in `homelab-2nd`.
+- **Matejko** makes concept art.
+
+## If you are a factory stage agent
+
+Your stage issue is the whole job. What saves your turns:
+
+- **The turn cap is 40.** Read the files the spec names, then edit; skip surveying the repo.
+- **Write logs and scratch files inside the worktree.** The guard refuses `/tmp` and every
+  path outside it, including inside an AC command (`tee /tmp/...` fails the stage).
+- **Tests run with no network, no GPU and no display.** Browser checks (`scripts/v3/*_check.py`,
+  headed Chromium via `uv run --with playwright`) stay out of `scripts/check.sh`.
+- **`scripts/check.sh` is the gate** for every stage and for CI job `check`; run it before
+  you hand off.
 
 ## Architecture
 
-| Part | Where | Status |
-|---|---|---|
-| Backend (Flask) | `backend/app.py`, `backend/db.py`, `backend/event_schema.py` | Keep. Postgres primary, SQLite for local dev. |
-| Event ingest | `POST /events`, schema `backend/schemas/event_v1.json` (ADR-035) | Keep. Extra fields allowed. |
-| Event feed | `GET /events/recent?agent=&event_type=&since=&limit=` | Keep. Newest first. |
-| Agent registry | `backend/tokens.py` (`register`, `set-room`, `list`, `revoke`), migration 004 (`ingest_tokens`, `agents.room_type` / `hoodie`), `docs/public-lodge.md` | Tokens and room personality live in the DB; `/events/agents` and `/public/agents` carry `room`. |
-| **v3 renderer** | `frontend/v3/` — Phaser **4.2.1**, served by Flask | **New, all new frontend work goes here.** |
-| Reporters | `reporter/` (OpenChamber/OpenCode, vendored from its repo; `routes` give one engine a room per workspace), Hermes plugin `gulasz101/hermes-star-office-reporter`, Claude Code plugin `gulasz101/claude-code-star-office-reporter` (supersedes `reporter/claude-code`), Pi extension `gulasz101/pi-star-office-reporter` (hooks `pi.on()`, so headless `pi -p` runs report too) | Keep, add more. |
-| Art pipeline | FLUX.2-klein-4B on the M1 Max (MPS), pixelize post-process | Keep. Mac-side only. |
+| Part | Where |
+|---|---|
+| Backend (Flask, port 19000) | `backend/app.py`, `backend/db.py`; Postgres in prod, SQLite locally |
+| Event ingest and feed | `POST /events` (schema `backend/schemas/event_v1.json`, extra fields allowed), `GET /events/recent`. Types in use (new ones need no schema change): `session_start`, `session_end`, `tool_call`, `file_edit`, `command_run`, `code_completion`, `state_change`, `background_start`, `background_end` |
+| Agent registry | `backend/tokens.py` (`register`, `set-room`, `list`, `revoke`), migrations 004-005; `/events/agents` and `/public/agents` carry `room` = house kind |
+| Renderer | `frontend/v3/` — Phaser **4.2.1**, vendored, plain ES modules, served by Flask at `/v3/` |
+| Town | `src/town.js` (layout as data: plots, roads, cowork, `HOUSE_KINDS`), `src/town-view.js` (drawing), `src/interiors.js` + `maps/interiors/` (rooms), `src/camera.js` (framing, zoom), `src/town-life.js` / `src/homelife.js` (who goes where) |
+| Art generator | `scripts/art/generate.py --backend gemini\|flux` (`--dry-run` prints prompts and cost, calls nothing); key from env `GEMINI_API_KEY` only |
+| Reporters | `reporter/` (OpenChamber/OpenCode, Paperclip Claude Code); external: Hermes plugin, Claude Code plugin, Pi extension |
 
-Event types in use (non-normative, new ones are allowed without a schema change):
-`session_start`, `session_end`, `tool_call`, `file_edit`, `command_run`,
-`code_completion`, `state_change`, `itsaplan_issue_transition`, `background_start`,
-`background_end` (background tasks / subagents, shown as helpers in the room).
+Renderer conventions: positions are tile coordinates (`TILE = 32`, `src/config.js`) and
+pixel maths stays inside the renderer; depth sorts by feet y; `pixelArt: true`, integer
+zoom. Event to activity mapping is plain data. Phaser 4 is not Phaser 3: check the vendored
+skills in `.opencode/skills/` (also `.claude/skills`) or the docs MCP before using an API.
 
-### v3 conventions
+## Art rules
 
-- Phaser 4.2.1, vendored (no CDN at runtime). Plain ES modules, no bundler unless a
-  ticket says so.
-- Maps are **Tiled JSON (orthogonal)**, authored as data, loaded with Phaser's tilemap
-  loader. Positions are tile coordinates; pixel maths stays inside the renderer.
-- One office = one `OfficeModule`: its own map chunk, zones, props and character, placed
-  at an origin offset in the world. Never hardcode an office or an agent name: a room's
-  look comes from the API's `room` field (`frontend/v3/src/rooms.js`).
-- Zones are named rectangles or points in the Tiled object layer (`work`, `ops`, `build`,
-  `read`, `wait`, `rest`, `entry`). The event → zone/activity mapping is plain data.
-- Depth: sort by y (feet position). Pixel art: `pixelArt: true`, integer zoom, no
-  smoothing.
-- Use the 28 vendored official Phaser skills in `.opencode/skills/` (`tilemaps`, `sprites-and-images`, `animations`, `v4-new-features`, …) (also exposed to Claude
-  Code via `.claude/skills`) and the docs MCP when you have it. Phaser 4 is not Phaser 3:
-  do not guess APIs from memory.
-
-## Art rules (licence: not negotiable)
-
-- Art comes from **our FLUX pipeline** (FLUX.2-klein-4B, Apache-2.0) on the M1 Max. The
-  owner likes the existing generated style (the boxy van, the cat in a box, the CRT desk):
-  stay in that look, just in top-down 3/4 perspective.
-- Coherence beats detail: one shared palette, one pixel scale and one light direction
-  across a whole office. Generate as sets and pixelize to the same palette; never ship one
-  prop that clearly comes from a different game.
-- Never: Qwen-Image-2.1 (research licence); img2img/inpaint/training on Star-Office or
-  LimeZu art; non-commercial weights; paid image APIs (Gemini etc.); anime, game or vehicle
-  brand marks and readable text in generated art.
-- Generated art lives under `assets/generated/` with a manifest next to each file (model,
-  prompt, seed, steps, post-process). Never overwrite shipped files in place.
-
-## How work flows (Itsaplan board, project `SOU`)
-
-The board at `plan.voitech.dev` (MCP `https://plan-api.voitech.dev/mcp`) is the record.
-The owner reads it later instead of chat logs. **The board is public and so is this repo:
-never put secrets, tokens or keys in a ticket, comment, commit or file.**
-
-Roles:
-- **Claude Code** — manager and visual lead. Plans, files tickets, builds the renderer
-  core, reviews every delivery by running it and looking at it.
-- **Szarik** (Hermes on the M1 Max, `@szarik`) — delegated implementation tickets and
-  Mac-side work: FLUX generation, anything that needs the Mac GPU or Hermes.
-- **OpenChamber worker** (in-cluster OpenChamber via the SOU runner, `@openchamber`) —
-  delegated implementation tickets when its model quota allows.
-- **Andrzej** (Hermes, homelab manager) — cluster, Flux and gitops work, through the H2
-  board, never the SOU board.
-
-Rules for everyone:
-1. **Work on a ticket or it didn't happen.** Move it to In Progress when you start;
-   comment as you go; Done only with evidence.
-2. **AC are the contract.** Done needs per-AC evidence: the exact command plus the
-   observed result. For anything visual that means a **screenshot of the real page in a
-   real browser** (not a headless canvas dump that renders black, not a numbers table).
-   "Tests pass" while the screen looks wrong is a failed ticket.
-3. **Rulings, not stalls.** If something is ambiguous, decide, then comment
-   `Ruling: <what> - <why> - <cost if wrong>`.
-4. **Branches and merges:** `master` takes changes only through a pull request, and CI
-   job `check` (`scripts/check.sh`) must pass (GitHub ruleset). One branch per ticket,
-   branched from `master`. Work orders of the homelab code factory (Paperclip project
-   "Star Office UI", homelab-2nd ADR-138) run on their own `gul-<n>-<slug>` branch and
-   worktree; the factory's GitHub App merges them when the gate passes, except changes
-   to the paths in `.github/never-paths.json`, which only the owner merges. Run
-   `scripts/check.sh` before you push.
-5. **Stay in scope.** Follow-ups go to Backlog as new tickets, they don't get folded in.
-6. Don't edit files another in-flight ticket owns (check the board first).
+- **Engines:** paid image APIs are allowed when their terms let us ship the output (official
+  Gemini API is the main engine; Ideogram's API is a candidate). FLUX.2-klein-4B (Apache-2.0)
+  on the M1 Max is the fallback. Generate through `scripts/art/generate.py` so prompts,
+  palette, size checks and manifests stay in one place.
+- **Coherence beats detail:** one palette (`assets/generated/town/set1/palette.json`), one
+  pixel scale, one light direction, one projection per town. Generate as sets.
+- **Clean provenance:** prompts describe the object in our own words, with no game, anime or
+  vehicle names and no brand marks or readable text; reference images come only from our
+  own generated art. Never Qwen-Image-2.1 (research licence), non-commercial weights,
+  Star-Office or LimeZu art as input, or the unofficial Gemini web bridge.
+- **Files:** generated art lives under `assets/generated/` with a manifest next to each file
+  (model, prompt, seed, post-process). New batches go in new files; shipped files stay.
 
 ## Running it
 
 ```bash
-# backend (port 19000, STAR_BACKEND_PORT overrides), SQLite by default; / redirects to /v3/.
-# uv is the single dependency source: pyproject.toml + uv.lock, no requirements.txt.
-uv sync                       # creates/prunes .venv from uv.lock — that's the whole setup
-backend/run.sh            # = uv run python backend/app.py, loads .env if present
-# v3 renderer
-open http://127.0.0.1:19000/v3/
-# push a test event
+uv sync                      # the whole Python setup (pyproject.toml + uv.lock)
+backend/run.sh               # backend on :19000, SQLite; / redirects to /v3/
+scripts/check.sh             # the full gate: container contract, backend, art, renderer, reporter tests
 curl -s -X POST http://127.0.0.1:19000/events -H 'Content-Type: application/json' \
   -d '{"version":1,"agent":"claude","event_type":"tool_call","timestamp":"2026-10-16T12:00:00Z","payload":{"tool":"Edit","status":"ok"}}'
 ```
 
-Tests (`scripts/check.sh` runs all of these except the Postgres legs; CI runs them on every push, `.github/workflows/check.yml` and `.github/workflows/docker-image.yml`):
-- `uv run pytest backend/tests` (Python, SQLite). For the Postgres legs, run
-  `scripts/dev_postgres.sh start`, then the same command with `TEST_POSTGRES_URL` set to the URL it prints.
-- `node --test "frontend/v3/tests/*.test.mjs"` (JS; quote the glob — the bare directory form
-  fails on Node 22/26).
-- `cd reporter/openchamber-star-office-reporter && uv run --project ../.. npm test` (the vendored reporter).
+`http://127.0.0.1:19000/v3/?agents=ada,bo,cy` shows a town with fake agents. Postgres legs:
+`scripts/dev_postgres.sh start`, then `TEST_POSTGRES_URL=<printed url> uv run pytest backend/tests`.
+Run the node tests as `node --test frontend/v3/tests/*.test.mjs` (a glob, not the directory).
 
-Smoke a running backend: `uv run python scripts/smoke_test.py --base-url http://127.0.0.1:19000`
-(read-only; `--write` also posts an event, scratch backends only).
+## Releasing
 
-## History, in brief
-
-The fork started from `ringhyacinth/Star-Office-UI` (Flask + Phaser 3, OpenClaw-only).
-Phases 0–7 made the backend agent-agnostic (DB layer, `/events`, reporters, OpenClaw
-decoupling, Docker, English-only). Phases 8–10 tried to get good visuals by patching the
-v1 renderer, then by a Python-generated isometric pipeline. Both were dropped on
-2026-10-16 in favour of the v3 top-down renderer (Phase 11 M1, Phase 12 M2 "the Lodge").
-Phase 13 made it safe to publish (sanitised ingest, per-agent tokens, `SOU_MODE` faces)
-and deleted the v1 renderer and its routes (SOU-226, 2026-10-17). That work stays in git
-history and on the `sou-*` branches; the FLUX pipeline and the generated assets carry over.
-v2.0.0 went public on k3s (2026-10-18). v2.1 added random seasons, and v2.2 cats with coats
-that play and fight. v2.3 moved tokens and room personality into the database, and every
-agent now reports centrally.
+Public read-only at https://lodge.voitech.dev; agents post to the private ingest with their
+own token. Releasing is tagging `vX.Y.Z` on master: the tag CI publishes the image and Flux
+deploys it. Announce a release only once the tag CI is green, with a screenshot next to
+`ov-v2`. Cluster and gitops changes go to Andrzej; this repo never pushes to `homelab-2nd`.
