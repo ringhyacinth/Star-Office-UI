@@ -86,6 +86,9 @@ export function townHit(layout, wx, wy) {
 // A margin of grass around the town, so the overview never ends on a hard edge. The camera
 // clamps to the town frame plus this much on every side (gestures.js townOverview).
 export const GRASS_MARGIN = 6;
+// GUL-2584: the resident name label is drawn in world px, so the overview zoom shrinks it too.
+// At the smallest overview zoom (0.5) 26 px still reads as 13 screen px, over the 12 px floor.
+export const NAMEPLATE_FONT_PX = 26;
 const LOOK_MS = 1500; // house windows and the night shade are re-read this often
 const NIGHT_ALPHA = 0.34;
 const NIGHT_COLOR = 0x121a33;
@@ -371,6 +374,18 @@ export class Town {
     return new Phaser.Geom.Rectangle(f.x, f.y, f.w, f.h);
   }
 
+  /** GUL-2584: the world-px point the overview centres on — the cowork's centre. */
+  get overviewFocus() {
+    const c = this.layout.cowork;
+    return { x: (c.x + c.w / 2) * TILE, y: (c.y + c.h / 2) * TILE };
+  }
+
+  /** GUL-2584: one house picture's width in world px — what keeps a house readable on screen. */
+  get houseWidth() {
+    const plot = this.layout.plots[0];
+    return plot ? plot.house.w * TILE : (PLOT_W - 2) * TILE;
+  }
+
   // everything worth scrolling to: the town plus its grass margin and a roof-height of sky
   get worldBounds() {
     const b = this.bounds;
@@ -503,7 +518,7 @@ export class Town {
       .setDepth(houseDepthOf(plot) + 1).setAlpha(0);
     // the label rides the character (updateLabels), it is not pinned to the door tile
     resident.nameplate = scene.add.text(0, 0, agentId, {
-      fontFamily: 'monospace', fontSize: '10px', color: COLORS.label,
+      fontFamily: 'monospace', fontSize: `${NAMEPLATE_FONT_PX}px`, color: COLORS.label,
       stroke: COLORS.labelShadow, strokeThickness: 3,
     }).setOrigin(0.5, 0).setDepth(100000);
     resident.look = 'away';

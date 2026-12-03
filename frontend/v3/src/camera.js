@@ -3,7 +3,9 @@
 // go back. The building growing only re-frames the view while the user is in overview.
 // Touch (SOU-299): one finger pans, two fingers pinch-zoom around their midpoint and pan.
 import { TILE } from './config.js';
-import { distance, midpoint, pinchZoom, coverZoom, overviewZoom, townOverview, reservedBottom } from './gestures.js';
+import {
+  distance, midpoint, pinchZoom, coverZoom, overviewZoom, townFraming, reservedBottom,
+} from './gestures.js';
 
 const ZOOMS = [0.25, 0.5, 1, 1.5, 2, 2.5, 3, 4];
 const FLY_MS = 550;
@@ -129,8 +131,10 @@ export class CameraRig {
   // never so far out that the view shows past the forest's edge — and for the town, which draws
   // grass well past its frame, never further out than its own overview either
   minZoom() {
-    const cover = Math.max(0.125, coverZoom(this.scale, this.building.worldBounds));
-    return this.building.frame ? Math.min(this.fitOverviewZoom(), cover) : cover;
+    // the town's overview is the smallest level that keeps a house and a character readable, so
+    // zooming out by hand stops exactly there (GUL-2584)
+    if (this.building.frame) return this.frameTown().zoom;
+    return Math.max(0.125, coverZoom(this.scale, this.building.worldBounds));
   }
 
   /** The rect the overview frames: the town's own frame (GUL-2405), else the whole building. */
@@ -138,9 +142,22 @@ export class CameraRig {
     return this.building.frame || this.building.bounds;
   }
 
-  /** The overview zoom: the town fits inside its grass margin, the corridor keeps its own rule. */
+  /**
+   * The town's own framing (GUL-2584): a clean zoom that fills the window while a house, a
+   * character and a name label stay readable, and the centre clamped inside the world.
+   */
+  frameTown() {
+    return townFraming({
+      view: this.viewport,
+      world: this.building.worldBounds,
+      focus: this.building.overviewFocus,
+      houseW: this.building.houseWidth,
+    });
+  }
+
+  /** The overview zoom: the town framing, the corridor keeps its own rule. */
   fitOverviewZoom() {
-    if (this.building.frame) return townOverview({ view: this.viewport, frame: this.building.frame }).zoom;
+    if (this.building.frame) return this.frameTown().zoom;
     const b = this.building.bounds;
     return overviewZoom({ view: this.scale, building: b, world: this.building.worldBounds, fit: this.fitZoom(b) });
   }
@@ -163,23 +180,32 @@ export class CameraRig {
   }
 
   fly(rect, zoom, instant) {
+    this.flyTo(rect.centerX, rect.centerY, zoom, instant);
+  }
+
+  // fly to a world-px point instead of a rect's centre (the town overview's own centre)
+  flyTo(x, y, zoom, instant) {
     zoom = Math.min(MAX_ZOOM, Math.max(this.minZoom(), zoom));
-    const cx = rect.centerX;
-    // shift down by half the reserved strip so the rect sits centred in the free area above it
-    const cy = rect.centerY + reservedBottom(this.scale) / 2 / zoom;
+    // shift down by half the reserved strip so the point sits centred in the free area above it
+    const cy = y + reservedBottom(this.scale) / 2 / zoom;
     if (instant) {
       this.cam.setZoom(zoom);
-      this.cam.centerOn(cx, cy);
+      this.cam.centerOn(x, cy);
       return;
     }
     this.cam.zoomTo(zoom, FLY_MS, 'Sine.easeInOut', true);
-    this.cam.pan(cx, cy, FLY_MS, 'Sine.easeInOut', true);
+    this.cam.pan(x, cy, FLY_MS, 'Sine.easeInOut', true);
   }
 
   overview(instant = false) {
     this.mode = 'overview';
     this.focused = null;
     this.scene.events.emit('room-focus', null);
+    // the town frames itself and knows the point it wants on screen (GUL-2584)
+    if (this.building.frame) {
+      const f = this.frameTown();
+      return this.flyTo(f.x, f.y, f.zoom, instant);
+    }
     this.fly(this.frameRect, this.fitOverviewZoom(), instant);
   }
 

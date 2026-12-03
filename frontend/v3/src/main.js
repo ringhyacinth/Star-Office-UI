@@ -49,7 +49,12 @@ class OfficeScene extends Phaser.Scene {
 
   preload() {
     this.load.on('progress', loaderProgress); // SOU-300: the loading screen's bar
-    for (const t of ROOM_TYPES) this.load.tilemapTiledJSON(`room-${t}`, `maps/rooms/${t}.json`);
+    // GUL-2584: the corridor's room maps and room prop art are corridor-only files. The town
+    // draws its own ground, props and interiors, so its page must not pay for them.
+    const corridor = LAYOUT === 'corridor';
+    if (corridor) {
+      for (const t of ROOM_TYPES) this.load.tilemapTiledJSON(`room-${t}`, `maps/rooms/${t}.json`);
+    }
     this.load.image('tiles-placeholder', 'assets/placeholder/tiles.png');
     // Generated art (SOU-158 contract). Any file that's missing falls back to its placeholder,
     // so a partial art drop renders fine. ?art=0 forces placeholders for comparison.
@@ -67,23 +72,27 @@ class OfficeScene extends Phaser.Scene {
         for (const [key, path] of interiorArt(interiorIndex)) this.load.image(key, path);
       }
       const base = `assets/${ART_SET}`;
-      this.load.image(`tiles-${ART_SET}`, `${base}/tiles.png`);
-      for (const [name, path] of Object.entries(PROP_ART)) this.load.image(`prop-${name}`, path);
-      for (const [name, [path, frameWidth, frameHeight]] of Object.entries(SHEET_PROPS)) {
-        this.load.spritesheet(`prop-${name}`, path, { frameWidth, frameHeight });
+      // the corridor's room tiles, room props and the Lodge set (SOU-198) — corridor only
+      if (corridor) {
+        this.load.image(`tiles-${ART_SET}`, `${base}/tiles.png`);
+        for (const [name, path] of Object.entries(PROP_ART)) this.load.image(`prop-${name}`, path);
+        for (const [name, [path, frameWidth, frameHeight]] of Object.entries(SHEET_PROPS)) {
+          this.load.spritesheet(`prop-${name}`, path, { frameWidth, frameHeight });
+        }
       }
+      // every agent's character walks both layouts
       this.load.spritesheet(`sheet-${ART_SET}`, `${base}/character/${ART_SET}.png`, { frameWidth: 32, frameHeight: 48 });
       // SOU-278: the seven coats and the fight cloud (SOU-277's art). A file that is not there yet is
       // no problem — ambience.js draws a placeholder sheet under the same key, so the coat still
       // exists and the real PNG takes over the day it lands.
-      if (CAT_ART) {
+      if (CAT_ART && corridor) {
         for (const coat of COATS) {
           this.load.spritesheet(coatKey(coat), coatFile(coat), { frameWidth: CAT_FRAME_W, frameHeight: CAT_FRAME_H });
         }
         this.load.spritesheet(FIGHT_CLOUD.key, FIGHT_CLOUD.file, { frameWidth: FIGHT_CLOUD.frameWidth, frameHeight: FIGHT_CLOUD.frameHeight });
       }
       // the Lodge set (SOU-198) is optional until it lands; lodge.js draws what's missing
-      if (params.get('lodge') !== '0') {
+      if (corridor && params.get('lodge') !== '0') {
         this.load.image('lodge-tiles', 'assets/lodge/tiles.png');
         this.load.image('lodge-soft-tiles', 'assets/lodge/tiles_soft.png');
         this.load.image('garage-tiles', 'assets/garage/tiles.png');
@@ -92,7 +101,7 @@ class OfficeScene extends Phaser.Scene {
       }
       // SOU-273: the chosen season's own art (SOU-274..276 deliver it). A 404 is fine — lodge.js
       // draws the tile or tree it has no texture for. Only the chosen season is loaded.
-      if (SEASON !== 'winter') {
+      if (corridor && SEASON !== 'winter') {
         this.load.image(`season-tiles-${SEASON}`, `assets/seasons/${SEASON}/tiles.png`);
         SEASONS[SEASON].trees.forEach((name, i) => {
           this.load.image(lodgePropKey(name), `assets/seasons/${SEASON}/props/${TREE_FILES[i]}.png`);
