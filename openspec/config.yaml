@@ -1,0 +1,31 @@
+schema: spec-driven
+
+# OpenSpec for the Lodge (Star Office UI fork). Baseline 2026-12-04 (GUL-2572).
+# Owner-only file (.github/never-paths.json): a factory work order never changes it.
+# Validate offline with `python3 scripts/openspec_check.py` (scripts/check.sh runs it);
+# the upstream CLI is optional: `npx -y @fission-ai/openspec@2.3.0 validate --all --strict`.
+
+context: |
+  The Lodge is a fun project, not a product: a pixel-art town that shows what the owner's AI
+  agents are doing right now. openspec/specs/ is the contract for what the Lodge is and how
+  work on it is done. AGENTS.md (= CLAUDE.md) says how agents use it.
+  - lodge-vision and delivery-process are owner-only. A change that adds to, modifies or
+    removes them is the owner's to write; the factory gate refuses it (never-paths).
+  - Every factory work order (Paperclip project "Star Office UI", prefix GUL) names the
+    requirements it serves. A work order that changes behaviour carries one change,
+    id gul-<n>-<slug>, the same slug as its branch.
+  - The target picture is Matejko's concept ov-v2 (GUL-2314). A visual requirement is met
+    when a Chromium screenshot of the real page, next to ov-v2, shows it.
+  - The repo and the board are public: no secrets, tokens, keys or agent names in any artifact.
+
+rules:
+  proposal:
+    - "Name the Paperclip issue (GUL-<n>) and the lodge-vision requirement the change serves."
+    - "State what is out of scope. Anything not listed under What Changes is not done."
+    - "Keep it under 300 words: the spec document on the issue carries the detail."
+  specs:
+    - "Every requirement uses SHALL or MUST and has at least one #### Scenario with WHEN and THEN."
+    - "Describe behaviour a person can see on the page or check with a command, not code layout."
+    - "Never MODIFY or REMOVE lodge-vision or delivery-process requirements: ask the owner."
+  tasks:
+    - "One task per acceptance criterion of the work order, naming the AC id and its check."

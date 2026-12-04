@@ -1,5 +1,5 @@
 {
-  "comment": "Paths a code factory work order may never touch, whatever any gate says (homelab-2nd agents/factory/CONTRACT.md point 5, GUL-2238). The engine reads this file from the pull request's base commit. Only the owner merges a change to these paths. Dockerfile and entrypoint.sh define the image that runs in production; backend/migrations change the live Postgres schema on the next release; tokens.py, ingest_auth.py and sou_mode.py hold the ingest-token checks and the public read-only mode.",
+  "comment": "Paths a code factory work order may never touch, whatever any gate says (homelab-2nd agents/factory/CONTRACT.md point 5, GUL-2238). The engine reads this file from the pull request's base commit. Only the owner merges a change to these paths. Dockerfile and entrypoint.sh define the image that runs in production; backend/migrations change the live Postgres schema on the next release; tokens.py, ingest_auth.py and sou_mode.py hold the ingest-token checks and the public read-only mode. openspec/config.yaml, the lodge-vision and delivery-process specs and scripts/openspec_check.py are the owner's contract for what the Lodge is and how work on it is done (GUL-2572 OpenSpec baseline): a work order may add or change other capabilities, never these.",
   "globs": [
     ".github/**",
     "**/AGENTS.md",
@@ -14,7 +14,11 @@
     "backend/ingest_auth.py",
     "backend/sou_mode.py",
     "join-keys.json",
-    "**/.env*"
+    "**/.env*",
+    "openspec/config.yaml",
+    "openspec/specs/lodge-vision/**",
+    "openspec/specs/delivery-process/**",
+    "scripts/openspec_check.py"
   ],
   "newFilesUnder": [],
   "contentRules": {}

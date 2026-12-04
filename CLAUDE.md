@@ -31,6 +31,39 @@ look more alive and more like the target picture?
   speech bubble saying what it is doing; idle agents live their home life
   (`frontend/v3/src/homelife.js`).
 
+## OpenSpec is the contract
+
+`openspec/specs/` is the written-down truth: `lodge-vision` says what the Lodge must become,
+`delivery-process` says how work on it is done, and the other capabilities say what master
+does today. When a plan, a spec document, a comment or your own idea disagrees with it, the
+spec wins. That disagreement is **drift**: stop, and name the requirement it breaks on the
+Paperclip issue.
+
+- **Owner-only:** `lodge-vision`, `delivery-process`, `openspec/config.yaml` and
+  `scripts/openspec_check.py` are never-paths. Changing them is the owner's call.
+- **Every work order is traced.** Its `spec` document has an `OpenSpec` section naming each
+  requirement it serves as `<capability>: <requirement title>`, at least one from
+  `lodge-vision`. Work no requirement covers gets a change that ADDs one, so the owner sees it
+  at the spec gate before any code exists.
+- **A behaviour change carries one change**, id `gul-<n>-<slug>` (the branch slug):
+  `proposal.md`, `tasks.md` and one delta `specs/<capability>/spec.md` per touched capability.
+  The PM writes the delta in the spec document and the builder copies it word for word. The
+  PR leaves it archived as `openspec/changes/archive/<YYYY-MM-DD>-gul-<n>-<slug>/` with
+  `openspec/specs/` updated (`npx -y @fission-ai/openspec@2.3.0 archive gul-<n>-<slug> --yes`,
+  or the same edit by hand). The spec then has:
+  - AC: `python3 scripts/openspec_check.py --change gul-<n>-<slug> --ac AC-<k>`
+  - `allowedPaths`: `openspec/changes/archive/*-gul-<n>-<slug>/**` and
+    `openspec/specs/<capability>/spec.md` for each touched capability.
+- **A pure fix** (code catching up with a requirement that exists) carries no change; its
+  `OpenSpec` section names the scenario its checks prove.
+- **Review checks scope:** the PR does what its requirements and deltas say, all of it and
+  nothing else. Extra behaviour goes back as a change request, however nice it looks.
+- **Format:** `### Requirement:` stating SHALL or MUST, then `#### Scenario:` with **WHEN** and
+  **THEN** lines. `scripts/check.sh` validates every spec and change offline.
+
+Work orders whose spec card was accepted before 2026-12-04 finish under their own spec; the
+next work order touching the same capability brings `openspec/specs/` up to date.
+
 ## How work flows
 
 The Paperclip board, company "Gulasz101 Homelab", prefix `GUL`, project **Star Office UI**
@@ -40,9 +73,12 @@ tokens or keys in an issue, comment, commit or file.
 - **Every code change is a factory work order** (homelab-2nd `agents/factory/CONTRACT.md`,
   `ENGINE.md`): a top-level issue in the Star Office UI project with a `spec` document, a
   spec-gate card the owner accepts, then the engine runs librarian, red, green, review,
-  verify and gate, and opens the PR from a `gul-<n>-<slug>` branch.
-- **Claude Code** (the Paperclip PM) plans, writes specs, reviews each PR in a real browser
-  against `ov-v2`, merges SOU PRs and tags releases (GUL-2312).
+  verify and gate, and opens the PR from a `gul-<n>-<slug>` branch. Every spec is traced to
+  `openspec/specs/` (above).
+- **Claude Code** (the Paperclip PM) plans against `openspec/specs/`, writes specs, reviews
+  each PR in a real browser against `ov-v2` and against its OpenSpec deltas, merges SOU PRs and
+  tags releases (GUL-2312). It holds every agent working on SOU to OpenSpec and files no work
+  order that drifts.
 - **The owner** merges any PR touching a never-path (`.github/never-paths.json`,
   `.github/CODEOWNERS`) and edits this file.
 - **Andrzej** runs paid art batches and anything on the cluster or in `homelab-2nd`.
@@ -53,6 +89,8 @@ tokens or keys in an issue, comment, commit or file.
 Your stage issue is the whole job. What saves your turns:
 
 - **The turn cap is 40.** Read the files the spec names, then edit; skip surveying the repo.
+- **Build exactly the requirements your spec names.** Read them in `openspec/specs/` first.
+  Anything else you notice goes in your stage comment, for the PM to file; it stays out of the diff.
 - **Write logs and scratch files inside the worktree.** The guard refuses `/tmp` and every
   path outside it, including inside an AC command (`tee /tmp/...` fails the stage).
 - **Tests run with no network, no GPU and no display.** Browser checks (`scripts/v3/*_check.py`,
@@ -69,6 +107,7 @@ Your stage issue is the whole job. What saves your turns:
 | Agent registry | `backend/tokens.py` (`register`, `set-room`, `list`, `revoke`), migrations 004-005; `/events/agents` and `/public/agents` carry `room` = house kind |
 | Renderer | `frontend/v3/` — Phaser **4.2.1**, vendored, plain ES modules, served by Flask at `/v3/` |
 | Town | `src/town.js` (layout as data: plots, roads, cowork, `HOUSE_KINDS`), `src/town-view.js` (drawing), `src/interiors.js` + `maps/interiors/` (rooms), `src/camera.js` (framing, zoom), `src/town-life.js` / `src/homelife.js` (who goes where) |
+| Specs | `openspec/specs/<capability>/spec.md` (10 capabilities), `openspec/changes/archive/`, gate `scripts/openspec_check.py` |
 | Art generator | `scripts/art/generate.py --backend gemini\|flux` (`--dry-run` prints prompts and cost, calls nothing); key from env `GEMINI_API_KEY` only |
 | Reporters | `reporter/` (OpenChamber/OpenCode, Paperclip Claude Code); external: Hermes plugin, Claude Code plugin, Pi extension |
 

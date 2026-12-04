@@ -15,3 +15,8 @@ CLAUDE.md              @gulasz101
 /backend/sou_mode.py    @gulasz101
 /join-keys.json        @gulasz101
 .env*                  @gulasz101
+# OpenSpec contract (GUL-2572): the vision, the process, the config and the gate script
+/openspec/config.yaml                   @gulasz101
+/openspec/specs/lodge-vision/           @gulasz101
+/openspec/specs/delivery-process/       @gulasz101
+/scripts/openspec_check.py              @gulasz101
